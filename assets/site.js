@@ -5,22 +5,24 @@
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.SITE = { bn, clamp, reduced };
-  /* uploaded gallery photos: from the server (api/photos on Vercel); if there is no server
+  /* uploaded gallery photos and approved profiles: from Supabase when assets/config.js is filled in; otherwise
      (local preview), photos saved in this browser are used instead */
   // read a JSON list from this browser's storage (demo data when no server is connected)
   const localList = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
   window.SITE.localList = localList;
-  const api = async path => {
-    try { const r = await fetch(path, { headers: { Accept: 'application/json' } });
-      if (r.ok && (r.headers.get('content-type') || '').includes('json')) return await r.json(); } catch (e) {}
-    return null;
+  const DB = window.DB || { on: false };
+  // gallery photos the committee approved (Supabase), or approved demo photos from this browser
+  window.SITE.photos = async () => {
+    if (DB.on) { try { return await DB.approvedPhotos(); } catch (e) { console.warn(e); return []; } }
+    return localList('mzs.photos').filter(p => p.status === 'approved');
   };
-  window.SITE.api = api;
-  // gallery photos the committee approved (server), plus approved demo photos from this browser
-  window.SITE.photos = async () => [...(await api('api/photos') || []), ...localList('mzs.photos').filter(p => p.status === 'approved')];
   // member profiles the committee approved, shaped like window.ALUMNI entries (id "u-…")
-  window.SITE.profiles = async () => [...(await api('api/profiles') || []), ...localList('mzs.approvedProfiles')]
-    .map(p => Object.assign({}, p, { id: 'u-' + p.id, uid: p.id, prof: p.prof || 'প্রাক্তন শিক্ষার্থী', city: p.city || '' }));
+  window.SITE.profiles = async () => {
+    let list = [];
+    if (DB.on) { try { list = await DB.publicProfiles(); } catch (e) { console.warn(e); } }
+    else list = localList('mzs.approvedProfiles');
+    return list.map(p => Object.assign({}, p, { id: 'u-' + p.id, uid: p.id, prof: p.prof || 'প্রাক্তন শিক্ষার্থী', city: p.city || '' }));
+  };
 
   /* drawn placeholder portrait (used until a real photo is added) */
   window.SITE.portrait = (p, tone = 0) => {
@@ -60,7 +62,9 @@
   ];
   const page = document.body.dataset.page || '';
   // logged in → "ড্যাশবোর্ড"; logged out → "সদস্য হোন" (+ a small "লগইন" link)
-  let loggedIn = false; try { loggedIn = !!localStorage.getItem('mzs.session') && !!localStorage.getItem('mzs.me'); } catch (e) {}
+  let loggedIn = false;
+  if (window.DB && window.DB.on) loggedIn = window.DB.sessionSync();
+  else try { loggedIn = !!localStorage.getItem('mzs.session') && !!localStorage.getItem('mzs.me'); } catch (e) {}
   window.SITE.loggedIn = loggedIn;
   const CTA = loggedIn ? ['dashboard.html', 'ড্যাশবোর্ড', 'dashboard'] : ['membership.html', 'সদস্য হোন', 'membership'];
   const FLAT = NAV.flatMap(n => Array.isArray(n) ? [n] : n.items);
@@ -159,7 +163,7 @@
     fit(); document.fonts && document.fonts.ready.then(fit); addEventListener('resize', fit);
     new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fb.classList.add('in'); o.disconnect(); } }), { threshold: .3 }).observe(fb);
   }
-  document.addEventListener('click', e => { const a = e.target.closest('a[href="#logout"]'); if (!a) return; e.preventDefault(); try { localStorage.removeItem('mzs.session'); } catch (err) {} location.href = 'index.html#welcome'; });
+  document.addEventListener('click', e => { const a = e.target.closest('a[href="#logout"]'); if (!a) return; e.preventDefault(); try { localStorage.removeItem('mzs.session'); localStorage.removeItem('mzs.me'); } catch (err) {} (window.DB && window.DB.on ? window.DB.signOut() : Promise.resolve()).then(() => { location.href = 'index.html#welcome'; }); });
 
   /* ---------- internal links: play the curtain before leaving ---------- */
   document.addEventListener('click', e => {

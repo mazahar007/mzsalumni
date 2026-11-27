@@ -97,6 +97,8 @@
 </main>
 <div id="site-footer"></div>
 <script src="assets/data.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/site.js"></script>
 <script>
 (() => {
@@ -106,6 +108,8 @@
   $('cats').innerHTML = CATS.map((c, i) => `<label><input type="radio" name="cat" value="${c}" ${i ? '' : 'checked'}><span>${c}</span></label>`).join('');
   // prefill from the logged-in member
   try { const me = JSON.parse(localStorage.getItem('mzs.me') || 'null'); if (me) { if (me.name) $('u-name').value = me.name; if (me.batch) $('u-batch').value = me.batch; } } catch (e) {}
+  if (window.DB.on && window.SITE.loggedIn) window.DB.myProfile().then(r => { const d = r && r.draft; if (!d) return;
+    if (d.name && !$('u-name').value) $('u-name').value = d.name; if (d.batch && !$('u-batch').value) $('u-batch').value = d.batch; }).catch(() => {});
   const pre = new URLSearchParams(location.search).get('batch'); if (pre) $('u-batch').value = pre;
 
   let files = [];
@@ -127,11 +131,7 @@
 
   const say = (t, cls = '') => { $('msg').className = 'msg ' + cls; $('msg').innerHTML = t; };
   async function sendOne(meta, data){
-    try {
-      const r = await fetch('api/photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...meta, image: data }) });
-      const ct = r.headers.get('content-type') || '';
-      if (ct.includes('json')) { const j = await r.json(); if (r.ok) return { ok: true }; return { ok: false, err: j.error || 'জমা দেওয়া যায়নি' }; }
-    } catch (e) {}
+    if (window.DB.on) { try { await window.DB.addPhoto(meta, data); return { ok: true }; } catch (e) { return { ok: false, err: e.message }; } }
     // no server here (local preview): keep a small copy in this browser so the gallery can show it
     const small = await new Promise(res => { const im = new Image(); im.onload = () => { const k = Math.min(1, 700 / Math.max(im.width, im.height)), c = document.createElement('canvas');
       c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .7)); }; im.src = data; });

@@ -121,5 +121,5 @@ window.REPORTS = [
 /* Contact details shown in the top bar. Empty values are simply not shown. */
 window.SITE_INFO = { email:'', phone:'', facebook:'', youtube:'' };
 
-/* Photo categories for uploads and the memory tunnel (must match CATS in api/photos.js) */
+/* Photo categories for uploads and the memory tunnel  */
 window.PHOTO_CATS = ['ক্লাসরুম', 'খেলার মাঠ', 'বিদায় অনুষ্ঠান', 'পুনর্মিলনী', 'বিজ্ঞান মেলা', 'বার্ষিক ক্রীড়া', 'সাংস্কৃতিক সন্ধ্যা', 'শিক্ষা সফর'];

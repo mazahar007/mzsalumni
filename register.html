@@ -73,20 +73,37 @@
 </main>
 <div id="site-footer"></div>
 <script src="assets/data.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/site.js"></script>
 <script>
 (() => {
   const { bn } = window.SITE, form = document.getElementById('regForm'), sel = document.getElementById('f-batch');
   for (let y = 2025; y >= 1940; y--) sel.insertAdjacentHTML('beforeend', `<option value="${y}">${bn(y)}</option>`);
   const steps = [...document.querySelectorAll('#steps li')];
+  const alertMsg = t => { let m = document.getElementById('regMsg'); if (!m) { m = document.createElement('p'); m.id = 'regMsg'; m.className = 'full'; m.setAttribute('role', 'alert'); m.style.color = 'var(--brick)'; form.append(m); } m.textContent = t; };
   form.addEventListener('focusin', e => { const f = e.target.closest('.field'); if (!f) return; const s = +f.dataset.step;
     steps.forEach((li, i) => { li.classList.toggle('on', i === s); li.classList.toggle('done', i < s); }); });
-  form.addEventListener('submit', e => {
+  const DB = window.DB, live = DB.on, byEmail = live && DB.method() === 'email';
+  if (byEmail) { const em = document.getElementById('f-email'); em.required = true; em.nextElementSibling.textContent = 'ইমেইল (লগইনের কোড এখানে যাবে)'; }
+  form.addEventListener('submit', async e => {
     e.preventDefault();
-    // TODO: send the form data to your server here. For now it is kept in this browser only.
     const v = id => document.getElementById(id).value.trim();
     const data = { name: v('f-name'), batch: +v('f-batch'), phone: v('f-phone'), email: v('f-email'), prof: v('f-prof'), city: v('f-city'),
-      status: 'pending', createdAt: new Date().toISOString() };
+      createdAt: new Date().toISOString() };
+    if (live) {   // Supabase: send a one-time code; the profile is saved after the code is confirmed
+      const d = s => s.replace(/[০-৯]/g, x => '০১২৩৪৫৬৭৮৯'.indexOf(x)).replace(/\D/g, '');
+      const to = byEmail ? data.email.toLowerCase() : '+' + (d(data.phone).startsWith('880') ? d(data.phone) : '88' + d(data.phone));
+      const b = form.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'কোড পাঠানো হচ্ছে…';
+      try {
+        await DB.sendCode(to, true);
+        sessionStorage.setItem('mzs.reg', JSON.stringify(data));
+        const next = sessionStorage.getItem('mzs.uploadDraft') ? 'upload.html' : 'dashboard.html#welcome';
+        const a = document.createElement('a'); a.href = 'login.html?to=' + encodeURIComponent(to) + '&next=' + encodeURIComponent(next); document.body.append(a); a.click();
+      } catch (err) { alertMsg('কোড পাঠানো যায়নি: ' + err.message); b.disabled = false; b.textContent = 'নিবন্ধন সম্পন্ন করুন →'; }
+      return;
+    }
+    data.status = 'pending';
     try { const old = JSON.parse(localStorage.getItem('mzs.me') || '{}'); localStorage.setItem('mzs.me', JSON.stringify(Object.assign(old, data))); localStorage.setItem('mzs.session', '1'); } catch (err) {}
     // came here from "ছবি পাঠান" without an account: go back there after registering
     let draft = null; try { draft = sessionStorage.getItem('mzs.uploadDraft'); } catch (err) {}

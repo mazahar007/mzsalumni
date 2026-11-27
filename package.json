@@ -1,9 +1,0 @@
-{
-  "name": "mzs-alumni",
-  "private": true,
-  "type": "module",
-  "description": "ময়মনসিংহ জিলা স্কুল অ্যালামনাই — static site + one Vercel function for gallery uploads",
-  "dependencies": {
-    "@vercel/blob": "^2.0.0"
-  }
-}

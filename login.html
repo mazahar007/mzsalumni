@@ -73,39 +73,83 @@
   </div>
 </main>
 <script src="assets/data.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/site.js"></script>
 <script>
 (() => {
-  const $ = id => document.getElementById(id), { bn } = window.SITE;
-  document.getElementById('otp').innerHTML = '<input inputmode="numeric" maxlength="1" aria-label="কোডের অঙ্ক">'.repeat(4);
-  const digits = s => s.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, '').replace(/^(88)?/, '');
+  const $ = id => document.getElementById(id), { bn } = window.SITE, DB = window.DB, live = DB.on;
+  const Q = new URLSearchParams(location.search);
+  const N = live ? 6 : 4;                                      // Supabase sends 6-digit codes
+  const byEmail = live && DB.method() === 'email';
+  $('otp').innerHTML = '<input inputmode="numeric" maxlength="1" aria-label="কোডের অঙ্ক">'.repeat(N);
+  const toDigits = s => s.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, '');
+  const local = s => toDigits(s).replace(/^(88)?/, '');
+  const e164 = s => { const d = toDigits(s); return '+' + (d.startsWith('880') ? d : '88' + d); };
+  if (byEmail) {   // email login: the field asks for the email address
+    const f = $('phone'); f.type = 'email'; f.inputMode = 'email'; f.autocomplete = 'email'; f.nextElementSibling.textContent = 'ইমেইল ঠিকানা';
+    document.querySelector('.step1 > p.reveal').textContent = 'নিবন্ধনের সময় দেওয়া ইমেইল ঠিকানা লিখুন। আমরা সেখানে ৬ অঙ্কের একটা কোড পাঠাব।';
+    $('back').textContent = '← ইমেইল বদলান';
+  }
   let me = null; try { me = JSON.parse(localStorage.getItem('mzs.me') || 'null'); } catch (e) {}
-  let code = '';
-  if ((new URLSearchParams(location.search).get('next') || '').startsWith('upload.html')) document.getElementById('whyLogin').hidden = false;
+  let code = '', who = '';
+  if ((Q.get('next') || '').startsWith('upload.html')) $('whyLogin').hidden = false;
   const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
-  $('f1').addEventListener('submit', e => {
+  const showStep2 = text => { $('sentTo').textContent = text; $('card').classList.add('s2'); setTimeout(() => $('otp').firstElementChild.focus(), 100); };
+  const btn = (f, on, t) => { const b = f.querySelector('button'); b.disabled = on; if (t) b.textContent = t; };
+
+  $('f1').addEventListener('submit', async e => {
     e.preventDefault();
-    const p = digits($('phone').value);
-    // TODO: ask the server to send an SMS code. Without a server, only a member registered in this browser can log in.
-    if (!me || digits(me.phone || '') !== p) { $('m1').innerHTML = 'এই নম্বরে কোনো নিবন্ধন পাওয়া যায়নি। <a href="register.html">নিবন্ধন করুন</a>'; shake($('f1')); return; }
+    const v = $('phone').value.trim();
+    if (live) {
+      who = byEmail ? v.toLowerCase() : e164(v);
+      btn($('f1'), true, 'পাঠানো হচ্ছে…'); $('m1').textContent = '';
+      try { await DB.sendCode(who, false); $('demo').hidden = true; showStep2(`${byEmail ? who : bn(v)}-এ ৬ অঙ্কের কোড পাঠানো হয়েছে।`); }
+      catch (err) { $('m1').innerHTML = /signups? not allowed|not found|Signups/i.test(err.message) ? 'এই ঠিকানায় কোনো নিবন্ধন পাওয়া যায়নি। <a href="register.html">নিবন্ধন করুন</a>' : 'কোড পাঠানো যায়নি: ' + err.message; shake($('f1')); }
+      btn($('f1'), false, 'কোড পাঠান →'); return;
+    }
+    // demo mode: only a member registered in this browser can log in, and the code is shown on screen
+    if (!me || local(me.phone || '') !== local(v)) { $('m1').innerHTML = 'এই নম্বরে কোনো নিবন্ধন পাওয়া যায়নি। <a href="register.html">নিবন্ধন করুন</a>'; shake($('f1')); return; }
     code = String(Math.floor(1000 + Math.random() * 9000));
-    $('sentTo').textContent = bn(me.phone) + ' নম্বরে ৪ অঙ্কের কোড পাঠানো হয়েছে।';
-    $('demo').textContent = 'ডেমো: SMS সার্ভার যুক্ত না থাকায় কোডটি এখানে দেখানো হচ্ছে — ' + bn(code);
-    $('card').classList.add('s2'); setTimeout(() => $('otp').firstElementChild.focus(), 100);
+    $('demo').textContent = 'ডেমো: সার্ভার যুক্ত না থাকায় কোডটি এখানে দেখানো হচ্ছে — ' + bn(code);
+    showStep2(bn(me.phone) + ' নম্বরে ৪ অঙ্কের কোড পাঠানো হয়েছে।');
   });
   const boxes = () => [...$('otp').children];
-  $('otp').addEventListener('input', e => { const i = boxes().indexOf(e.target); e.target.value = digits(e.target.value).slice(-1); if (e.target.value && i < 3) boxes()[i + 1].focus(); });
+  $('otp').addEventListener('input', e => { const i = boxes().indexOf(e.target); e.target.value = toDigits(e.target.value).slice(-1); if (e.target.value && i < N - 1) boxes()[i + 1].focus(); });
   $('otp').addEventListener('keydown', e => { const i = boxes().indexOf(e.target); if (e.key === 'Backspace' && !e.target.value && i > 0) boxes()[i - 1].focus(); });
-  $('otp').addEventListener('paste', e => { const t = digits(e.clipboardData.getData('text')).slice(0, 4); if (!t) return; e.preventDefault(); boxes().forEach((b, i) => b.value = t[i] || ''); });
-  $('f2').addEventListener('submit', e => {
-    e.preventDefault();
-    if (boxes().map(b => b.value).join('') !== code) { $('m2').textContent = 'কোড মেলেনি, আবার চেষ্টা করুন।'; shake($('otp')); return; }
+  $('otp').addEventListener('paste', e => { const t = toDigits(e.clipboardData.getData('text')).slice(0, N); if (!t) return; e.preventDefault(); boxes().forEach((b, i) => b.value = t[i] || ''); });
+
+  function done(){
     try { localStorage.setItem('mzs.session', '1'); } catch (err) {}
-    // go back to the page that asked for the login (only pages of this site), otherwise the dashboard
-    const next = new URLSearchParams(location.search).get('next') || '';
-    const a = document.createElement('a'); a.href = /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : 'dashboard.html'; document.body.append(a); a.click();
+    // go back to the page that asked for the login (only pages of this site); after registering, to the upload or the dashboard
+    let next = Q.get('next') || '';
+    if (!/^[a-z-]+\.html(\?[\w=&%.-]*)?(#[\w-]*)?$/.test(next)) next = '';
+    let draft = null; try { draft = sessionStorage.getItem('mzs.uploadDraft'); } catch (err) {}
+    const a = document.createElement('a'); a.href = next || (draft ? 'upload.html' : 'dashboard.html'); document.body.append(a); a.click();
+  }
+  $('f2').addEventListener('submit', async e => {
+    e.preventDefault();
+    const typed = boxes().map(b => b.value).join('');
+    if (live) {
+      if (typed.length < N) { $('m2').textContent = `${bn(N)} অঙ্কের কোড লিখুন।`; shake($('otp')); return; }
+      btn($('f2'), true, 'যাচাই হচ্ছে…'); $('m2').textContent = '';
+      try {
+        await DB.verifyCode(who, typed);
+        // first login after registering: save the registration form as the profile draft
+        let reg = null; try { reg = JSON.parse(sessionStorage.getItem('mzs.reg') || 'null'); } catch (err) {}
+        const mine = await DB.myProfile();
+        if (reg) { await DB.saveDraft({ ...(mine ? mine.draft : {}), ...reg }); sessionStorage.removeItem('mzs.reg'); }
+        else if (!mine) await DB.saveDraft({ email: byEmail ? who : '', phone: byEmail ? '' : who });
+        done();
+      } catch (err) { $('m2').textContent = /expired|invalid|Token/i.test(err.message) ? 'কোড ভুল বা মেয়াদ শেষ। আবার চেষ্টা করুন।' : err.message; shake($('otp')); btn($('f2'), false, 'লগইন করুন'); }
+      return;
+    }
+    if (typed !== code) { $('m2').textContent = 'কোড মেলেনি, আবার চেষ্টা করুন।'; shake($('otp')); return; }
+    done();
   });
   $('back').addEventListener('click', e => { e.preventDefault(); $('card').classList.remove('s2'); });
+  // arriving from the registration page: the code has already been sent
+  if (live && Q.get('to')) { who = Q.get('to'); $('phone').value = who; $('demo').hidden = true; showStep2(`${who}-এ ৬ অঙ্কের কোড পাঠানো হয়েছে।`); }
 })();
 </script>
 </body>

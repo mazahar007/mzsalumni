@@ -145,12 +145,15 @@
 <div id="site-footer"></div>
 
 <script src="assets/data.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/site.js"></script>
 <script>
 (async () => {
   const { bn, clamp, reduced, portrait } = window.SITE;
   // 'me' = the visitor's own profile saved from the dashboard
   let me = null; try { me = JSON.parse(localStorage.getItem('mzs.me') || 'null'); } catch (e) {}
+  if (window.DB.on && (location.hash === '#me')) { try { const r = await window.DB.myProfile(); me = r ? Object.assign({}, r.draft) : null; } catch (e) { me = null; } }
   if (me) me.id = 'me';
   const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // everything typed in the dashboard is shown as text, never as HTML

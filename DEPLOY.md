@@ -1,46 +1,68 @@
-# Vercel-এ সাইট তোলা
+# সাইট চালু করা (Supabase + যেকোনো হোস্টিং)
 
-সাইটটা সাধারণ HTML/CSS/JS। শুধু ছবি আপলোডের জন্য একটা ছোট সার্ভার ফাংশন আছে: `api/photos.js`।
-ছবিগুলো রাখা হয় **Vercel Blob**-এ।
+সাইটটা পুরোপুরি **স্ট্যাটিক** (HTML/CSS/JS)। সার্ভারের সব কাজ (লগইন, প্রোফাইল, ছবি, কমিটির অনুমোদন) করে **Supabase**।
+তাই সাইটের ফাইলগুলো যেকোনো হোস্টিংয়ে রাখা যায়: cPanel হোস্টিং, Vercel, Netlify, GitHub Pages — নিজের ডোমেইনসহ।
 
-## ধাপ ১ — কোড GitHub-এ তুলুন
-এই ফোল্ডারটা (`gate-site`) একটা GitHub রিপোজিটরিতে push করুন।
-`node_modules` আর `source` ফোল্ডার তোলার দরকার নেই (`.gitignore` ও `.vercelignore`-এ বাদ দেওয়া আছে)।
+`assets/config.js` ফাঁকা থাকলে সাইট **ডেমো মোডে** চলে (তথ্য শুধু ওই ব্রাউজারে থাকে)।
 
-## ধাপ ২ — Vercel-এ প্রজেক্ট বানান
-1. https://vercel.com এ লগইন করুন → **Add New… → Project**।
-2. রিপোজিটরিটা **Import** করুন।
-3. Framework Preset: **Other**। Build Command ও Output Directory ফাঁকা রাখুন।
-4. **Deploy** চাপুন।
+---
 
-## ধাপ ৩ — ছবি রাখার জায়গা (Blob) যুক্ত করুন
-1. প্রজেক্টের **Storage** ট্যাবে যান → **Create Database / Store → Blob** → নাম দিন → **Create**।
-2. প্রজেক্টের সাথে **Connect** করুন। এতে `BLOB_READ_WRITE_TOKEN` আপনা থেকে যুক্ত হয়।
-3. **Deployments** থেকে সর্বশেষ deploy-এ **Redeploy** চাপুন।
+## ধাপ ১ — Supabase প্রজেক্ট
+1. https://supabase.com এ অ্যাকাউন্ট খুলে **New project** বানান (Region: Singapore কাছে হয়)।
+2. বাম পাশে **SQL Editor → New query**। `supabase/schema.sql` ফাইলের পুরো লেখা পেস্ট করে **Run** চাপুন।
+   এতে টেবিল, নিরাপত্তার নিয়ম আর ছবির `media` স্টোরেজ তৈরি হয়ে যায়।
 
-এরপর `ছবি পাঠান` পাতা থেকে দেওয়া ছবি সবার জন্য গ্যালারিতে দেখা যাবে।
+## ধাপ ২ — লগইনের কোড (ইমেইল)
+1. **Authentication → Sign In / Providers → Email** চালু রাখুন।
+2. **Authentication → Emails (Email Templates)**-এ **Magic Link** আর **Confirm signup** দুটো টেমপ্লেটেই
+   লেখার মধ্যে কোডটা যোগ করুন, যেমন:
+   ```html
+   <h2>আপনার লগইন কোড: {{ .Token }}</h2>
+   ```
+   (না দিলে ইমেইলে শুধু লিংক যাবে, ৬ অঙ্কের কোড যাবে না।)
+3. Supabase-এর নিজের ইমেইল সার্ভিস ঘণ্টায় অল্প কয়েকটা ইমেইল পাঠায় — শুধু পরীক্ষার জন্য।
+   সবার জন্য চালুর আগে **Authentication → Emails → SMTP Settings**-এ নিজের SMTP দিন
+   (যেমন Brevo, Resend বা ডোমেইনের ইমেইল হোস্টিং)।
+4. **Authentication → URL Configuration → Site URL**-এ আপনার সাইটের ঠিকানা দিন (যেমন `https://alumni.example.com`)।
 
-## কমান্ড লাইন দিয়ে (বিকল্প)
-```bash
-npm i -g vercel
+> **মোবাইলে SMS কোড চাইলে:** Authentication → Providers → **Phone** চালু করে একটা SMS সার্ভিস (Twilio, Vonage ইত্যাদি) যুক্ত করুন,
+> তারপর `assets/config.js`-এ `window.LOGIN_METHOD = 'phone'` দিন। SMS-এর খরচ ওই সার্ভিসে দিতে হয়।
+
+## ধাপ ৩ — সাইটকে Supabase-এর সাথে যুক্ত করা
+**Project Settings → API** থেকে **Project URL** আর **anon public** key কপি করে `assets/config.js`-এ বসান:
+```js
+window.SUPABASE_URL = 'https://xxxxxxxx.supabase.co';
+window.SUPABASE_ANON_KEY = 'eyJhbGciOi...';
 ```
-```bash
-vercel
-```
-```bash
-vercel --prod
-```
+anon key প্রকাশ্য থাকার জন্যই তৈরি; তথ্য সুরক্ষিত রাখে `schema.sql`-এর নিয়মগুলো।
+**service_role** key কখনো সাইটে বসাবেন না।
 
-## যা জেনে রাখা দরকার
-- ছবি ও প্রোফাইল কমিটির অনুমোদনের পর প্রকাশ হয় (ধাপ ৪ দেখুন)।
-- ড্যাশবোর্ডে "অনুমোদনের জন্য জমা দিন" চাপলে প্রোফাইল সার্ভারে যায়। লগইন এখনো শুধু ব্যবহারকারীর ব্রাউজারে কাজ করে (SMS সার্ভার নেই)।
-- ক্যাটাগরির তালিকা দুই জায়গায় আছে: `assets/data.js` (`PHOTO_CATS`) আর `api/_lib.js` (`CATS`)। বদলালে দুটোই একসাথে বদলাবেন।
+## ধাপ ৪ — কমিটির অ্যাডমিন
+1. কমিটির সদস্য প্রথমে সাইটে নিবন্ধন/লগইন করবেন।
+2. তারপর Supabase **SQL Editor**-এ:
+   ```sql
+   insert into public.admins (user_id) select id from auth.users where email = 'committee@example.com';
+   ```
+3. এরপর তিনি `admin.html` খুললেই অনুমোদনের পাতা দেখবেন। আলাদা পাসওয়ার্ড লাগে না।
 
-## ধাপ ৪ — কমিটির অ্যাডমিন পাসওয়ার্ড
-1. Vercel প্রজেক্টের **Settings → Environment Variables**-এ যান।
-2. নাম `ADMIN_PASSWORD`, মান হিসেবে একটা শক্ত পাসওয়ার্ড দিন → **Save**।
-3. **Redeploy** করুন।
+## ধাপ ৫ — হোস্টিংয়ে তোলা
+**cPanel / সাধারণ হোস্টিং:** ফোল্ডারের সব ফাইল (`source/` আর `supabase/` বাদে) `public_html`-এ আপলোড করুন। ব্যাস।
 
-এরপর `আপনার-সাইট/admin.html` খুলে এই পাসওয়ার্ড দিয়ে কমিটি ঢুকতে পারবে।
-জমা পড়া ছবি ও প্রোফাইল প্রথমে **অপেক্ষমাণ** থাকে; **অনুমোদন** দিলে তবেই গ্যালারি ও ডিরেক্টরিতে সবাই দেখতে পায়।
-অনুমোদিত কিছু পরে **সরিয়ে দিন** দিয়ে মুছে ফেলা যায়।
+**Vercel:** GitHub রিপোজিটরি Import → Framework **Other** → Deploy। Settings → Domains-এ নিজের ডোমেইন যুক্ত করুন।
+
+**Netlify:** রিপোজিটরি যুক্ত করুন, Build command ফাঁকা, Publish directory `.`।
+
+ডোমেইন বদলালে Supabase-এর **Site URL**-ও বদলে দিন।
+
+---
+
+## কোথায় কী আছে
+| জিনিস | কোথায় |
+|---|---|
+| সদস্যের প্রোফাইল (খসড়া, জমা, প্রকাশিত) | টেবিল `profiles` |
+| গ্যালারির ছবি | টেবিল `photos` + স্টোরেজ বাকেট `media` |
+| কমিটির অ্যাডমিন | টেবিল `admins` |
+| প্রকাশ্য প্রোফাইল (ফোন/ইমেইল সদস্য না চাইলে বাদ) | ভিউ `public_profiles` |
+
+ক্যাটাগরির তালিকা `assets/data.js` (`PHOTO_CATS`)-এ আছে।
+নমুনা সদস্য, নোটিশ, ইভেন্ট ইত্যাদিও এখনো `assets/data.js`-এ।

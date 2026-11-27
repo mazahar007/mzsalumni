@@ -198,17 +198,29 @@
 <div id="site-footer"></div>
 
 <script src="assets/data.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/site.js"></script>
 <script>
-(() => {
+(async () => {
   const { bn } = window.SITE, $ = id => document.getElementById(id);
-  const KEY = 'mzs.me';
+  const KEY = 'mzs.me', DB = window.DB, live = DB.on;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
   let me = load();
   const app = $('app');
 
   // the dashboard needs a logged-in member
-  if (!window.SITE.loggedIn) { location.replace(me ? 'login.html' : 'membership.html'); return; }
+  if (!window.SITE.loggedIn) { location.replace(me || live ? 'login.html?next=dashboard.html' : 'membership.html'); return; }
+  let server = null;   // Supabase row: { draft, status, published, draft_updated_at, approved_at }
+  if (live) {
+    app.innerHTML = '<p style="padding:160px 0;text-align:center;color:var(--muted)">লোড হচ্ছে…</p>';
+    try { server = await DB.myProfile(); } catch (e) { app.innerHTML = `<p style="padding:160px 0;text-align:center;color:var(--brick)">${e.message}</p>`; return; }
+    if (!server && !(await DB.client().then(c => c.auth.getUser())).data.user) { location.replace('login.html?next=dashboard.html'); return; }
+    me = Object.assign({}, server ? server.draft : {});
+    const st = server ? server.status : 'draft';
+    me.reviewState = st === 'pending' ? 'pending'
+      : st === 'approved' ? (new Date(server.draft_updated_at) - new Date(server.approved_at) > 5000 ? 'changed' : 'approved') : 'draft';
+  }
   me.career = me.career || []; me.photos = me.photos || [];
 
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -300,15 +312,27 @@
 
   /* ---------- saving ---------- */
   let saveT;
+  // send the draft to Supabase; pictures held as data: URLs are uploaded and replaced by file links
+  let pushing = Promise.resolve();
+  const SKIP = ['reviewState', 'reviewId', 'reviewKey', 'photoCut', 'photoCutTried'];
+  function pushDraft(){
+    pushing = pushing.catch(() => {}).then(async () => {
+      const snap = {}; Object.keys(me).forEach(k => { if (!SKIP.includes(k)) snap[k] = me[k]; });
+      const out = await DB.saveDraft(snap);
+      Object.keys(out).forEach(k => { if (JSON.stringify(me[k]) === JSON.stringify(snap[k])) me[k] = out[k]; });   // keep newer edits
+    });
+    return pushing;
+  }
   function save(){
     if (typeof markChanged === 'function') markChanged();
     const s = $('saved'); s.textContent = '● সংরক্ষণ হচ্ছে…'; s.classList.remove('ok');
     clearTimeout(saveT);
     saveT = setTimeout(() => {
+      if (live) { pushDraft().then(() => { s.textContent = '✓ সংরক্ষিত'; s.classList.add('ok'); }).catch(e => { s.textContent = 'সংরক্ষণ হয়নি'; toast('সংরক্ষণ হয়নি: ' + e.message); }); refresh(); return; }
       try { localStorage.setItem(KEY, JSON.stringify(me)); s.textContent = '✓ সংরক্ষিত'; s.classList.add('ok'); }
       catch (e) { s.textContent = 'জায়গা শেষ — ছবি কম দিন'; toast('ব্রাউজারে জায়গা শেষ। কিছু ছবি সরিয়ে আবার চেষ্টা করুন।'); }
       refresh();
-    }, 400);
+    }, live ? 900 : 400);
   }
   function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
   function refresh(){
@@ -369,7 +393,7 @@
     })();
     return segP;
   }
-  const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const loadImg = src => new Promise((res, rej) => { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = rej; im.src = src; });
   async function personMask(im){
     try {
       const seg = await segmenter();
@@ -528,6 +552,7 @@
   });
 
   /* ---------- account ---------- */
+  if (live) $('delBtn').hidden = true;
   $('delBtn').onclick = () => $('confirm').classList.add('on');
   $('delNo').onclick = () => $('confirm').classList.remove('on');
   $('delYes').onclick = () => { try { localStorage.removeItem(KEY); localStorage.removeItem('mzs.session'); } catch (e) {} location.href = 'index.html#welcome'; };
@@ -550,16 +575,13 @@
     if (me.reviewState === 'approved') { location.href = 'directory.html'; return; }
     if (!me.name || !me.batch) { toast('আগে নাম আর ব্যাচ পূরণ করুন'); return; }
     $('rvBtn').disabled = true; $('rvBtn').textContent = 'জমা হচ্ছে…';
-    let ok = false;
-    try {
-      const r = await fetch('api/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me.reviewId, key: me.reviewKey, profile: profileForServer() }) });
-      if ((r.headers.get('content-type') || '').includes('json')) {
-        const j = await r.json();
-        if (!r.ok) { toast(j.error || 'জমা দেওয়া যায়নি'); $('rvBtn').disabled = false; drawReview(); return; }
-        me.reviewId = j.id; me.reviewKey = j.key || me.reviewKey; ok = true;
-      }
-    } catch (e) {}
-    if (!ok) {   // no server here (local preview): put it in this browser's review queue for the admin page
+    if (live) {
+      try { clearTimeout(saveT); await pushDraft(); await DB.submitProfile(); me.reviewState = 'pending'; drawReview(); toast('জমা হয়েছে। কমিটি অনুমোদন দিলে ডিরেক্টরিতে দেখাবে।'); }
+      catch (e) { toast('জমা দেওয়া যায়নি: ' + e.message); drawReview(); }
+      $('rvBtn').disabled = false; return;
+    }
+    const ok = false;
+    if (!ok) {   // demo mode: put it in this browser's review queue for the admin page
       me.reviewId = me.reviewId || ('l' + Date.now().toString(36));
       const q = window.SITE.localList('mzs.profileQueue').filter(x => x.id !== me.reviewId);
       q.unshift({ ...profileForServer(), id: me.reviewId, status: 'pending', at: new Date().toISOString(), local: true });
@@ -571,8 +593,8 @@
   $('rvBtn').addEventListener('click', submitReview);
   // ask where things stand (server first, otherwise this browser's demo data)
   (async () => {
-    if (!me.reviewId) return drawReview();
-    const r = await window.SITE.api('api/profiles?id=' + encodeURIComponent(me.reviewId));
+    if (live || !me.reviewId) return drawReview();
+    const r = null;
     const appr = r ? r.approved : window.SITE.localList('mzs.approvedProfiles').some(x => x.id === me.reviewId);
     const pend = r ? r.pending : window.SITE.localList('mzs.profileQueue').some(x => x.id === me.reviewId);
     if (pend) me.reviewState = 'pending'; else if (appr) me.reviewState = me.reviewState === 'changed' ? 'changed' : 'approved'; else me.reviewState = me.reviewState === 'pending' ? 'draft' : (me.reviewState || 'draft');
