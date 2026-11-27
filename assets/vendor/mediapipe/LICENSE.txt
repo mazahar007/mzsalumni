@@ -1,0 +1,4 @@
+MediaPipe Tasks Vision (@mediapipe/tasks-vision 0.10.14) and the selfie_segmenter model
+Copyright Google LLC — Apache License 2.0 — https://github.com/google-ai-edge/mediapipe
+Model file: selfie-segmenter-model.wasm is the selfie_segmenter.tflite model renamed so static hosts serve it.
+Used here to cut the person out of uploaded profile photos, entirely in the visitor's browser.

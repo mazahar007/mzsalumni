@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>মেধাবৃত্তি · জিলা স্কুল অ্যালামনাই</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Serif+Bengali:wght@600&family=Kanit:wght@300;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+  .fund{background:var(--night);color:var(--on-night);border-radius:30px;padding:clamp(24px,4vw,44px);position:relative;overflow:hidden}
+  .fund::before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;background:var(--brick);filter:blur(80px);opacity:.5;right:-120px;top:-120px;animation:drift 12s ease-in-out infinite alternate}
+  .fund > *{position:relative}
+  .fund h2{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(28px,3.6vw,44px)}
+  .bar{height:16px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:22px 0 10px}
+  .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--brick),var(--brick-light),#e3a06a);transition:width 2s cubic-bezier(.2,.8,.2,1)}
+  .fundnums{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;color:var(--on-night-muted)}
+  .fundnums b{color:#fff;font-size:22px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,48px)}
+  @media (max-width:860px){.two{grid-template-columns:1fr}}
+  .elig{list-style:none;display:grid;gap:12px;margin-top:10px}
+  .elig li{display:flex;gap:12px;line-height:1.6;color:var(--muted)}
+  .elig li::before{content:"";flex:none;width:10px;height:10px;margin-top:8px;border-radius:50%;background:var(--brick)}
+  .form{background:#fff;border:1px solid var(--line);border-radius:26px;padding:clamp(20px,3vw,32px);display:grid;gap:14px}
+  .field{position:relative}
+  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:16px;padding:22px 14px 8px;border:1.5px solid var(--line);border-radius:14px;background:var(--cream);color:var(--ink);outline:none;appearance:none}
+  .field textarea{min-height:110px;resize:vertical}
+  .field label{position:absolute;left:15px;top:15px;color:var(--muted);pointer-events:none;transition:all .2s}
+  .field :focus{border-color:var(--brick);background:#fff}
+  .field :focus + label,.field input:not(:placeholder-shown) + label,.field textarea:not(:placeholder-shown) + label,.field select:valid + label{top:5px;font-size:12px;color:var(--brick)}
+  .ok{display:none;color:#2f7d4a;font-weight:600}
+  .recips{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .rc{background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px;text-align:center;transition:transform .3s}
+  .rc:hover{transform:translateY(-6px) rotate(-1deg)}
+  .rc img{width:80px;margin:0 auto 10px;border-radius:50%;background:var(--blush)}
+  .rc span{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body data-page="scholarship">
+<div id="site-nav"></div>
+<header class="phero"><div class="bg"></div><span class="orb a"></span><span class="orb b"></span>
+  <div class="wrap">
+    <div class="crumb reveal"><a href="index.html#welcome">হোম</a> / মেধাবৃত্তি</div>
+    <h1 class="split">মেধার পাশে প্রাক্তনরা</h1>
+    <p class="reveal">আর্থিক প্রয়োজনে থাকা মেধাবী শিক্ষার্থীদের জন্য অ্যালামনাই পরিষদের মেধাবৃত্তি। আবেদন করুন বা তহবিলে অবদান রাখুন।</p>
+  </div>
+</header>
+<main>
+  <section class="wrap sec">
+    <div class="fund reveal zoom">
+      <div class="eyebrow" style="color:var(--brick-light)">মেধাবৃত্তি তহবিল ২০২৬ <span class="sample-note">নমুনা সংখ্যা</span></div>
+      <h2>লক্ষ্য পূরণে আর একটু বাকি</h2>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="fundnums"><span>সংগৃহীত <b id="raised">৳ ০</b></span><span>লক্ষ্য <b id="goal"></b></span></div>
+      <p style="margin-top:22px"><a class="btn light" href="contact.html">অবদান রাখুন →</a></p>
+    </div>
+  </section>
+  <section class="wrap sec two" style="padding-top:0">
+    <div>
+      <div class="eyebrow reveal">যোগ্যতা</div><h2 class="title split">কারা আবেদন করতে পারবে</h2>
+      <ul class="elig">
+        <li class="reveal">ময়মনসিংহ জিলা স্কুলের বর্তমান শিক্ষার্থী (ষষ্ঠ থেকে দশম শ্রেণি)।</li>
+        <li class="reveal">আগের বার্ষিক পরীক্ষায় ভালো ফলাফল।</li>
+        <li class="reveal">পরিবারের আর্থিক প্রয়োজন (শ্রেণি শিক্ষকের সুপারিশসহ)।</li>
+        <li class="reveal">নিয়মিত উপস্থিতি ও ভালো আচরণ।</li>
+      </ul>
+    </div>
+    <form class="form reveal" id="sForm">
+      <h3>আবেদন ফর্ম</h3>
+      <div class="field"><input id="s-name" placeholder=" " required><label for="s-name">শিক্ষার্থীর নাম</label></div>
+      <div class="field"><select id="s-cls" required><option value="" disabled selected hidden></option><option>ষষ্ঠ শ্রেণি</option><option>সপ্তম শ্রেণি</option><option>অষ্টম শ্রেণি</option><option>নবম শ্রেণি</option><option>দশম শ্রেণি</option></select><label for="s-cls">শ্রেণি</label></div>
+      <div class="field"><input id="s-roll" placeholder=" " required><label for="s-roll">রোল নম্বর</label></div>
+      <div class="field"><input id="s-phone" type="tel" placeholder=" " required><label for="s-phone">অভিভাবকের মোবাইল</label></div>
+      <div class="field"><textarea id="s-why" placeholder=" "></textarea><label for="s-why">কেন বৃত্তি দরকার (সংক্ষেপে)</label></div>
+      <div><button class="btn" type="submit">আবেদন জমা দিন →</button> <span class="ok" id="sOk">✓ আবেদন জমা হয়েছে</span></div>
+    </form>
+  </section>
+  <section class="wrap sec" style="padding-top:0">
+    <div class="eyebrow reveal">বৃত্তিপ্রাপ্ত</div><h2 class="title split">যারা বৃত্তি পেয়েছে</h2>
+    <div class="recips" id="recips"></div>
+  </section>
+</main>
+<div id="site-footer"></div>
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(() => {
+  const { bn, portrait } = window.SITE, S = window.SCHOLARSHIP;
+  const money = n => '৳ ' + bn(n.toLocaleString('en-IN'));
+  document.getElementById('goal').textContent = money(S.goal);
+  const bar = document.getElementById('bar'), raised = document.getElementById('raised');
+  new IntersectionObserver((es, o) => es.forEach(e => { if (!e.isIntersecting) return; o.disconnect();
+    bar.style.width = (S.raised / S.goal * 100) + '%';
+    const t0 = performance.now(); (function tick(now) { const k = Math.min(1, (now - t0) / 2000); raised.textContent = money(Math.round(S.raised * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(tick); })(t0);
+  }), { threshold: .4 }).observe(bar);
+  document.getElementById('recips').innerHTML = S.recipients.map((r, i) => `<div class="rc reveal"><img src="${portrait(null, i)}" alt=""><b>${r.name}</b><br><span>${r.cls} · ${r.year}</span></div>`).join('');
+  document.querySelectorAll('#recips .reveal').forEach(el => window.SITE.observe(el));
+  document.getElementById('sForm').addEventListener('submit', e => { e.preventDefault();
+    // TODO: send the application to the server
+    document.getElementById('sOk').style.display = 'inline'; e.target.reset(); });
+})();
+</script>
+</body>
+</html>

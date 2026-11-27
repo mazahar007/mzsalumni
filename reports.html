@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>প্রতিবেদন · জিলা স্কুল অ্যালামনাই</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Serif+Bengali:wght@600&family=Kanit:wght@300;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+  .tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:24px}
+  .rlist{display:grid;gap:12px}
+  .rep{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px 22px;transition:transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s}
+  .rep:hover{transform:translateX(8px);box-shadow:-8px 0 0 var(--brick), 0 14px 30px rgba(90,40,30,.1)}
+  .doc{width:52px;height:64px;border-radius:8px;background:linear-gradient(160deg,var(--brick-light),var(--brick));position:relative;color:#fff;display:grid;place-items:end center;padding-bottom:8px;font-size:11px;font-weight:700}
+  .doc::before{content:"";position:absolute;top:0;right:0;width:16px;height:16px;background:linear-gradient(225deg,var(--cream) 50%,rgba(0,0,0,.15) 50%);border-radius:0 8px 0 4px}
+  .rep h3{font-size:18px} .rep p{color:var(--muted);font-size:14px}
+  .rep .get{font:inherit;font-size:14px;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;background:#fff;color:var(--muted)}
+  .rep a.get{color:var(--brick);border-color:var(--brick);text-decoration:none}
+  @media (max-width:560px){.rep{grid-template-columns:auto 1fr}.rep .get{grid-column:1/-1;justify-self:start}}
+  .rep.hide{display:none}
+  .sel{font:inherit;font-size:15px;padding:9px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+</style>
+</head>
+<body data-page="reports">
+<div id="site-nav"></div>
+<header class="phero"><div class="bg"></div><span class="orb a"></span><span class="orb b"></span>
+  <div class="wrap">
+    <div class="crumb reveal"><a href="index.html#welcome">হোম</a> / প্রতিবেদন</div>
+    <h1 class="split">স্বচ্ছতার হিসাব</h1>
+    <p class="reveal">অ্যালামনাই পরিষদের বার্ষিক কার্যক্রম, আয়-ব্যয় আর মেধাবৃত্তির প্রতিবেদন। <span class="sample-note">নমুনা তালিকা</span></p>
+  </div>
+</header>
+<main class="wrap sec">
+  <div class="tools reveal"><div class="chips" id="chips"></div><label><span class="sr" style="position:absolute;left:-9999px">বছর</span><select class="sel" id="yr"></select></label></div>
+  <div class="rlist" id="rlist"></div>
+</main>
+<div id="site-footer"></div>
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(() => {
+  const { bn } = window.SITE, R = window.REPORTS, list = document.getElementById('rlist');
+  list.innerHTML = R.map(r => `<article class="rep reveal" data-t="${r.type}" data-y="${r.year}"><span class="doc">PDF</span><div><h3>${r.title}</h3><p>${r.type} · ${bn(r.year)}</p></div>
+    ${r.file ? `<a class="get" href="${r.file}" target="_blank" rel="noopener">খুলুন ↗</a>` : '<span class="get">শীঘ্রই আসছে</span>'}</article>`).join('');
+  list.querySelectorAll('.reveal').forEach(el => window.SITE.observe(el));
+  const types = ['সব', ...new Set(R.map(r => r.type))], years = [...new Set(R.map(r => r.year))];
+  let t = 'সব';
+  const chips = document.getElementById('chips'), yr = document.getElementById('yr');
+  chips.innerHTML = types.map(x => `<button class="chip${x === 'সব' ? ' on' : ''}">${x}</button>`).join('');
+  yr.innerHTML = '<option value="">সব বছর</option>' + years.map(y => `<option value="${y}">${bn(y)}</option>`).join('');
+  const f = () => list.querySelectorAll('.rep').forEach(el => el.classList.toggle('hide', !((t === 'সব' || el.dataset.t === t) && (!yr.value || el.dataset.y === yr.value))));
+  chips.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); t = b.textContent; f(); });
+  yr.addEventListener('change', f);
+})();
+</script>
+</body>
+</html>

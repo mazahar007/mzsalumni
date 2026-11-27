@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ইভেন্ট · জিলা স্কুল অ্যালামনাই</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Kanit:wght@300;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+  .countdown{display:flex;gap:clamp(8px,2vw,18px);flex-wrap:wrap;margin-top:26px}
+  .cd{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:20px;min-width:clamp(76px,14vw,140px);padding:18px 12px 12px;text-align:center;backdrop-filter:blur(6px)}
+  .cd .num{height:1.15em;overflow:hidden;font-size:clamp(36px,6vw,72px);font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+  .cd .num span{display:block;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .cd small{color:var(--on-night-muted);font-size:14px}
+  .events{display:grid;gap:14px}
+  .event{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px 24px;transition:transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .3s}
+  .event:hover{transform:translateX(10px);box-shadow:-10px 0 0 var(--brick), 0 14px 30px rgba(90,40,30,.1)}
+  .event time{font-weight:700;color:var(--brick);text-align:center;line-height:1.1;font-size:32px;min-width:80px}
+  .event time small{display:block;font-size:13px;color:var(--muted);font-weight:500}
+  .event h3{font-size:19px} .event p{color:var(--muted);font-size:14px}
+  .event .go{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--brick);display:grid;place-items:center;color:var(--brick);transition:transform .3s, background .3s, color .3s}
+  .event:hover .go{transform:rotate(-45deg);background:var(--brick);color:#fff}
+  @media (max-width:560px){.event{grid-template-columns:auto 1fr}.event .go{display:none}}
+  .past{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:16px;cursor:grab;scrollbar-width:thin}
+  .past:active{cursor:grabbing}
+  .pcard{flex:none;width:min(70vw,340px);aspect-ratio:3/4;border-radius:26px;position:relative;overflow:hidden;scroll-snap-align:start}
+  .pcard .ph{position:absolute;inset:0;background:url(art/poster.jpg) center/280%;transition:transform .8s}
+  .pcard:hover .ph{transform:scale(1.1) rotate(1deg)}
+  .pcard .t{position:absolute;inset:auto 0 0;padding:22px;color:#fff;background:linear-gradient(0deg,rgba(18,9,7,.85),transparent);font-size:20px;font-weight:600}
+</style>
+</head>
+<body data-page="events">
+<div id="site-nav"></div>
+<header class="phero"><div class="bg"></div><span class="orb a"></span><span class="orb b"></span>
+  <div class="wrap">
+    <div class="crumb reveal"><a href="index.html#welcome">হোম</a> / ইভেন্ট</div>
+    <h1 class="split">পরবর্তী পুনর্মিলনী</h1>
+    <p class="reveal" id="nextTitle"></p>
+    <div class="countdown reveal" id="countdown">
+      <div class="cd"><div class="num" data-u="d"><span>০</span></div><small>দিন</small></div>
+      <div class="cd"><div class="num" data-u="h"><span>০</span></div><small>ঘণ্টা</small></div>
+      <div class="cd"><div class="num" data-u="m"><span>০</span></div><small>মিনিট</small></div>
+      <div class="cd"><div class="num" data-u="s"><span>০</span></div><small>সেকেন্ড</small></div>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="wrap sec">
+    <div class="eyebrow reveal">আসন্ন</div>
+    <h2 class="title split">আসন্ন ইভেন্ট</h2>
+    <p class="lead reveal" style="margin-bottom:26px">তারিখ ও স্থান নমুনা। <span class="sample-note">নমুনা তথ্য</span></p>
+    <div class="events" id="upcoming"></div>
+  </section>
+  <section class="sec" style="padding-top:0">
+    <div class="wrap"><div class="eyebrow reveal">বিগত</div><h2 class="title split">বিগত ইভেন্টের ছবি</h2><p class="lead reveal" style="margin-bottom:22px">পাশে টেনে দেখুন।</p></div>
+    <div class="wrap"><div class="past" id="past"></div></div>
+  </section>
+</main>
+<div id="site-footer"></div>
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(() => {
+  const { bn } = window.SITE, E = window.EVENTS;
+  document.getElementById('nextTitle').innerHTML = `${E.next.title} · ${E.next.place} <span class="sample-note">নমুনা তারিখ</span>`;
+  document.getElementById('upcoming').innerHTML = E.upcoming.map(e => `<article class="event reveal"><time>${e.d}<small>${e.m}</small></time><div><h3>${e.title}</h3><p>${e.place}</p></div><span class="go">→</span></article>`).join('');
+  document.getElementById('past').innerHTML = E.past.map(p => `<div class="pcard reveal zoom"><div class="ph" style="background-position:${p.pos}"></div><div class="t">${p.title}</div></div>`).join('');
+  document.querySelectorAll('#upcoming .reveal, #past .reveal').forEach(el => window.SITE.observe(el));
+  // drag to scroll
+  const past = document.getElementById('past'); let down = false, sx = 0, sl = 0;
+  past.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; down = true; sx = e.clientX; sl = past.scrollLeft; past.style.scrollSnapType = 'none'; });
+  addEventListener('pointerup', () => { down = false; past.style.scrollSnapType = ''; });
+  addEventListener('pointermove', e => { if (down) past.scrollLeft = sl - (e.clientX - sx); });
+  // rolling countdown
+  const T = new Date(E.next.date), last = {};
+  function tick(){
+    const s = Math.max(0, Math.floor((T - Date.now()) / 1000));
+    const v = { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600), m: Math.floor(s % 3600 / 60), s: s % 60 };
+    document.querySelectorAll('#countdown .num').forEach(el => {
+      const u = el.dataset.u, val = bn(String(v[u]).padStart(2, '0'));
+      if (last[u] === val) return; const first = last[u] === undefined; last[u] = val;
+      if (first) { el.firstElementChild.textContent = val; return; }
+      const old = el.firstElementChild, nu = document.createElement('span'); nu.textContent = val; el.append(nu);
+      requestAnimationFrame(() => { old.style.transform = 'translateY(-100%)'; nu.style.transform = 'translateY(-100%)'; });
+      setTimeout(() => { old.remove(); nu.style.transition = 'none'; nu.style.transform = 'none'; requestAnimationFrame(() => nu.style.transition = ''); }, 520);
+    });
+  }
+  tick(); setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

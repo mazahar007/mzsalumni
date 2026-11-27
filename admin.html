@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>অ্যাডমিন · জিলা স্কুল অ্যালামনাই</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Serif+Bengali:wght@600&family=Kanit:wght@300;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<meta name="robots" content="noindex">
+<style>
+  body{background:var(--wall)}
+  main{padding-top:calc(150px + env(safe-area-inset-top,0px));padding-bottom:80px}
+  .gate{max-width:420px;margin:40px auto;background:#fff;border:1px solid var(--line);border-radius:26px;padding:30px;text-align:center}
+  .gate h1{font-family:"Noto Serif Bengali",serif;font-size:32px;margin-bottom:6px}
+  .gate p{color:var(--muted);margin-bottom:18px}
+  .gate input{width:100%;font:inherit;font-size:17px;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;margin-bottom:12px;outline:none}
+  .gate input:focus{border-color:var(--brick)}
+  .gate .btn{width:100%;justify-content:center}
+  .err{color:var(--brick);min-height:22px;margin-top:10px;font-size:14px}
+  .demo{background:#fff3cd;color:#7a5b00;border-radius:14px;padding:12px 16px;margin-bottom:18px;font-size:14px;line-height:1.6}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .top h1{font-family:"Noto Serif Bengali",serif;font-size:clamp(28px,3.4vw,42px)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .tab{font:inherit;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+  .tab.on{background:var(--brick);border-color:var(--brick);color:#fff}
+  .tab i{font-style:normal;font-size:12px;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--blush);color:var(--brick)}
+  .tab.on i{background:rgba(255,255,255,.25);color:#fff}
+  .sub{display:flex;gap:6px;margin-bottom:20px}
+  .sub button{font:inherit;font-size:14px;border:0;background:none;padding:6px 12px;border-radius:999px;cursor:pointer;color:var(--muted)}
+  .sub button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .item{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;animation:in .4s cubic-bezier(.2,.8,.2,1);transition:opacity .35s, transform .35s}
+  .item.gone{opacity:0;transform:scale(.92)}
+  @keyframes in{from{opacity:0;transform:translateY(10px)}}
+  .item .pic{aspect-ratio:4/3;background:var(--cream) center/cover;cursor:zoom-in}
+  .item .pic.portrait{aspect-ratio:5/6;background-size:contain;background-repeat:no-repeat;background-position:50% 100%;background-color:var(--night)}
+  .item .body{padding:14px 16px;flex:1}
+  .item h3{font-size:17px}
+  .item p{color:var(--muted);font-size:14px;line-height:1.6}
+  .item .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--brick);background:var(--blush);border-radius:999px;padding:2px 9px;margin:4px 4px 0 0}
+  .item details{margin-top:8px;font-size:14px;color:var(--muted)} .item details summary{cursor:pointer;color:var(--brick)}
+  .item details dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin-top:6px} .item dt{color:var(--ink)}
+  .item .thumbs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap} .item .thumbs span{width:48px;height:48px;border-radius:8px;background:center/cover}
+  .acts{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+  .acts button{flex:1;font:inherit;font-weight:600;border-radius:12px;padding:10px;cursor:pointer;border:1.5px solid var(--line);background:#fff}
+  .acts .ok{background:#2f7d4a;border-color:#2f7d4a;color:#fff} .acts .ok:hover{background:#256a3d}
+  .acts .no{color:var(--brick)} .acts .no:hover{border-color:var(--brick)}
+  .acts button:disabled{opacity:.5;cursor:wait}
+  .none{grid-column:1/-1;text-align:center;color:var(--muted);padding:50px 20px;background:#fff;border-radius:22px;border:1px dashed var(--line)}
+  .zoom{position:fixed;inset:0;z-index:80;background:rgba(18,9,7,.85);display:none;place-items:center;padding:20px;cursor:zoom-out}
+  .zoom.on{display:grid} .zoom img{max-width:100%;max-height:90vh;border-radius:12px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:var(--night);color:#fff;border-radius:999px;padding:12px 20px;z-index:90;transition:transform .4s}
+  .toast.on{transform:translate(-50%,0)}
+</style>
+</head>
+<body data-page="admin">
+<div id="site-nav"></div>
+<main class="wrap">
+  <section class="gate" id="gate">
+    <h1>কমিটি অ্যাডমিন</h1>
+    <p>ছবি ও প্রোফাইল অনুমোদনের জন্য কমিটির পাসওয়ার্ড দিন।</p>
+    <form id="gForm"><input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="current-password" aria-label="পাসওয়ার্ড" required><button class="btn" type="submit">প্রবেশ করুন →</button></form>
+    <div class="err" id="gErr" role="alert"></div>
+  </section>
+  <section id="panel" hidden>
+    <div class="demo" id="demo" hidden>ডেমো মোড: সার্ভার যুক্ত নেই, তাই এই ব্রাউজারে জমা দেওয়া ছবি ও প্রোফাইল দেখানো হচ্ছে। Vercel-এ তোলার পর এখানে সব সদস্যের জমা দেখা যাবে।</div>
+    <div class="top"><div><div class="eyebrow">অনুমোদন</div><h1>জমা পড়া ছবি ও প্রোফাইল</h1></div><button class="btn ghost" id="out" type="button">লগআউট</button></div>
+    <div class="tabs"><button class="tab on" data-t="photos">ছবি <i id="c-photos">০</i></button><button class="tab" data-t="profiles">প্রোফাইল <i id="c-profiles">০</i></button></div>
+    <div class="sub"><button class="on" data-s="pending">অপেক্ষমাণ</button><button data-s="approved">অনুমোদিত</button></div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<div class="zoom" id="zoom"><img alt=""></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(() => {
+  const { bn } = window.SITE, $ = id => document.getElementById(id);
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const toast = t => { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2400); };
+  let key = sessionStorage.getItem('mzs.admin') || '', demo = false, type = 'photos', status = 'pending';
+
+  /* ---------- server or demo data ---------- */
+  async function server(method, params, payload){
+    const r = await fetch('api/admin' + (params || ''), { method, headers: { 'x-admin-key': key, 'Content-Type': 'application/json' }, body: payload ? JSON.stringify(payload) : undefined });
+    const ct = r.headers.get('content-type') || '';
+    if (!ct.includes('json')) throw Object.assign(new Error('no-server'), { noServer: true });
+    const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error || 'error'), { status: r.status }); return j;
+  }
+  const L = k => window.SITE.localList(k), W = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  function demoList(t, s){
+    if (t === 'photos') return L('mzs.photos').filter(p => (p.status || 'pending') === s).map(p => ({ ...p, _path: p.id }));
+    return (s === 'pending' ? L('mzs.profileQueue') : L('mzs.approvedProfiles')).map(p => ({ ...p, _path: p.id }));
+  }
+  function demoAct(t, action, id){
+    if (t === 'photos') {
+      const l = L('mzs.photos'); const i = l.findIndex(p => p.id === id); if (i < 0) return;
+      if (action === 'approve') l[i].status = 'approved'; else l.splice(i, 1); W('mzs.photos', l); return;
+    }
+    const q = L('mzs.profileQueue'), a = L('mzs.approvedProfiles');
+    if (action === 'approve') { const p = q.find(x => x.id === id); if (!p) return; W('mzs.profileQueue', q.filter(x => x.id !== id)); W('mzs.approvedProfiles', [{ ...p, status: 'approved' }, ...a.filter(x => x.id !== id)]); }
+    else if (status === 'pending') W('mzs.profileQueue', q.filter(x => x.id !== id));
+    else W('mzs.approvedProfiles', a.filter(x => x.id !== id));
+  }
+  const list = (t, s) => demo ? Promise.resolve(demoList(t, s)) : server('GET', `?type=${t}&status=${s}`);
+  const act = (t, action, path) => demo ? Promise.resolve(demoAct(t, action, path)) : server('POST', '', { type: t, action, path });
+
+  /* ---------- login ---------- */
+  async function enter(){
+    try { await server('GET', '?type=photos&status=pending'); demo = false; }
+    catch (e) {
+      if (e.noServer) demo = true;
+      else { $('gErr').textContent = e.message; sessionStorage.removeItem('mzs.admin'); key = ''; return; }
+    }
+    sessionStorage.setItem('mzs.admin', key);
+    $('gate').hidden = true; $('panel').hidden = false; $('demo').hidden = !demo; load(); counts();
+  }
+  $('gForm').addEventListener('submit', e => { e.preventDefault(); key = $('pw').value; $('gErr').textContent = ''; enter(); });
+  $('out').onclick = () => { sessionStorage.removeItem('mzs.admin'); location.reload(); };
+  if (key) enter();
+
+  /* ---------- lists ---------- */
+  async function counts(){
+    for (const t of ['photos', 'profiles']) { try { $('c-' + t).textContent = bn((await list(t, 'pending')).length); } catch (e) {} }
+  }
+  function card(it){
+    const when = it.at ? new Date(it.at).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const btns = status === 'pending'
+      ? `<button class="ok" data-a="approve">✓ অনুমোদন</button><button class="no" data-a="reject">বাতিল</button>`
+      : `<button class="no" data-a="remove">সরিয়ে দিন</button>`;
+    if (type === 'photos') return `<article class="item" data-p="${esc(it._path)}"><div class="pic" data-z="${esc(it.url)}" style="background-image:url('${encodeURI(it.url)}')"></div>
+      <div class="body"><h3>${esc(it.category)} · ব্যাচ ${bn(+it.batch)}</h3><p>${esc(it.caption) || '<i>বিবরণ নেই</i>'}</p><p>দিয়েছেন: ${esc(it.name)} · ${when}</p></div><div class="acts">${btns}</div></article>`;
+    const rows = [['পেশা', it.prof], ['পদবি', it.designation], ['প্রতিষ্ঠান', it.org], ['শহর', it.city], ['ফোন', it.phone + (it.showPhone ? ' (প্রকাশ্য)' : ' (গোপন)')], ['ইমেইল', it.email + (it.showEmail ? ' (প্রকাশ্য)' : ' (গোপন)')], ['ফেসবুক', it.facebook]].filter(r => r[1] && !/^undefined/.test(r[1]));
+    return `<article class="item" data-p="${esc(it._path)}">${it.cover ? `<div class="pic" data-z="${esc(it.cover)}" style="aspect-ratio:3/1;background-image:url('${encodeURI(it.cover)}')" title="কভার ছবি"></div>` : ''}${it.photo ? `<div class="pic portrait" data-z="${esc(it.photo)}" style="background-image:url('${encodeURI(it.photo)}')"></div>` : ''}
+      <div class="body"><h3>${esc(it.name)}</h3><span class="tag">ব্যাচ ${bn(+it.batch)}</span>${it.section ? `<span class="tag">${esc(it.section)}</span>` : ''}
+        <p style="margin-top:6px">${esc((it.bio || '').slice(0, 160))}${(it.bio || '').length > 160 ? '…' : ''}</p>
+        <details><summary>সব তথ্য দেখুন</summary><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+          ${(it.career || []).length ? '<p style="margin-top:6px"><b>কর্মজীবন:</b> ' + it.career.map(c => esc(c[0])).join(' → ') + '</p>' : ''}
+          ${(it.photos || []).length ? `<div class="thumbs">${it.photos.map(u => `<span data-z="${esc(u)}" style="background-image:url('${encodeURI(u)}')"></span>`).join('')}</div>` : ''}</details>
+        <p style="margin-top:6px">জমা: ${when}</p></div><div class="acts">${btns}</div></article>`;
+  }
+  async function load(){
+    $('grid').innerHTML = '<p class="none">লোড হচ্ছে…</p>';
+    try {
+      const items = await list(type, status);
+      $('grid').innerHTML = items.length ? items.map(card).join('') : `<p class="none">${status === 'pending' ? 'অনুমোদনের অপেক্ষায় কিছু নেই 🎉' : 'এখনো কিছু অনুমোদিত হয়নি।'}</p>`;
+    } catch (e) { $('grid').innerHTML = `<p class="none">${esc(e.message)}</p>`; if (e.status === 401) { sessionStorage.removeItem('mzs.admin'); location.reload(); } }
+  }
+  document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b) return; type = b.dataset.t; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); load(); });
+  document.querySelector('.sub').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; status = b.dataset.s; document.querySelectorAll('.sub button').forEach(x => x.classList.toggle('on', x === b)); load(); });
+  $('grid').addEventListener('click', async e => {
+    const z = e.target.closest('[data-z]'); if (z) { $('zoom').querySelector('img').src = z.dataset.z; $('zoom').classList.add('on'); return; }
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const item = b.closest('.item'), a = b.dataset.a;
+    item.querySelectorAll('button').forEach(x => x.disabled = true);
+    try {
+      await act(type, a, item.dataset.p);
+      item.classList.add('gone'); setTimeout(() => { item.remove(); if (!$('grid').children.length) load(); }, 350);
+      toast(a === 'approve' ? '✓ অনুমোদিত, এখন সবাই দেখতে পাবে' : a === 'reject' ? 'বাতিল করা হয়েছে' : 'সরিয়ে দেওয়া হয়েছে'); counts();
+    } catch (err) { toast(err.message); item.querySelectorAll('button').forEach(x => x.disabled = false); }
+  });
+  $('zoom').onclick = () => $('zoom').classList.remove('on');
+})();
+</script>
+</body>
+</html>

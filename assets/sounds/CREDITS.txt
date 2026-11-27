@@ -1,0 +1,5 @@
+gate-open.mp3
+  Source: "gate big rusty metal door garage open heavy creak rattle" by kyles
+  https://freesound.org/s/637583/
+  License: Creative Commons 0 (public domain) — free to use, no attribution required.
+  Trimmed, faded and loudness-normalised for this site.

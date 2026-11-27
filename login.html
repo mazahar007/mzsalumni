@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>লগইন · জিলা স্কুল অ্যালামনাই</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Kanit:wght@300;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+  body{background:var(--night)}
+  .auth{min-height:100vh;min-height:100svh;display:grid;grid-template-columns:1.1fr 1fr}
+  @media (max-width:860px){.auth{grid-template-columns:1fr}.auth .art{display:none}}
+  .art{position:relative;overflow:hidden;background:url(art/poster.jpg) 50% 45%/cover}
+  .art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(18,9,7,.2),rgba(18,9,7,.85))}
+  .art .q{position:absolute;left:48px;bottom:56px;right:48px;z-index:1;color:#fff;font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(26px,3vw,42px);line-height:1.3}
+  .art .q small{display:block;font-family:var(--display);font-size:15px;opacity:.8;margin-top:10px}
+  .box{display:grid;place-items:center;padding:calc(110px + env(safe-area-inset-top,0px)) max(20px, env(safe-area-inset-right,0px)) 60px max(20px, env(safe-area-inset-left,0px));background:var(--cream)}
+  .card{width:min(420px,100%)}
+  .card h1{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(32px,4vw,46px);line-height:1.15}
+  .card > p{color:var(--muted);margin:.4em 0 1.4em}
+  .field{position:relative;margin-bottom:14px}
+  .field input{width:100%;font:inherit;font-size:18px;padding:24px 16px 10px;border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);outline:none;letter-spacing:.02em}
+  .field label{position:absolute;left:17px;top:17px;color:var(--muted);pointer-events:none;transition:all .2s}
+  .field input:focus{border-color:var(--brick);box-shadow:0 0 0 4px rgba(155,58,44,.1)}
+  .field input:focus + label,.field input:not(:placeholder-shown) + label{top:6px;font-size:12px;color:var(--brick)}
+  .otp{display:flex;gap:10px;margin-bottom:14px}
+  .otp input{width:100%;min-width:0;aspect-ratio:1;font:inherit;font-size:28px;text-align:center;border:1.5px solid var(--line);border-radius:16px;background:#fff;outline:none;transition:border-color .2s, transform .2s}
+  .otp input:focus{border-color:var(--brick);transform:translateY(-3px)}
+  .btn.w{width:100%;justify-content:center}
+  .msg{min-height:24px;margin-top:12px;font-size:14px;color:var(--brick)}
+  .demo{font-size:13px;background:#fff3cd;color:#7a5b00;border-radius:12px;padding:8px 12px;margin-bottom:14px}
+  .step2{display:none}
+  .card.s2 .step1{display:none} .card.s2 .step2{display:block;animation:in .5s cubic-bezier(.2,.8,.2,1)}
+  @keyframes in{from{opacity:0;transform:translateX(20px)}}
+  .alt{margin-top:22px;color:var(--muted)} .alt a{color:var(--brick);font-weight:600}
+  .shake{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style>
+</head>
+<body data-page="login">
+<div id="site-nav"></div>
+<main class="auth">
+  <div class="art"><p class="q reveal">“আবার ফিরে এসো তোমার স্কুলে।”<small>ময়মনসিংহ জিলা স্কুল অ্যালামনাই · ১৮৫৩</small></p></div>
+  <div class="box">
+    <div class="card" id="card">
+      <div class="step1">
+        <div class="eyebrow reveal">সদস্য লগইন</div>
+        <h1 class="split">আবার স্বাগতম</h1>
+        <p class="reveal">নিবন্ধনের সময় দেওয়া মোবাইল নম্বর লিখুন। আমরা একটা কোড পাঠাব।</p>
+        <p class="demo" id="whyLogin" hidden style="background:#eef4ff;color:#2d5aa8">গ্যালারিতে ছবি পাঠাতে লগইন করতে হবে। লগইনের পর আপনার ছবিগুলো আপনা থেকে পাঠানো হবে।</p>
+        <form id="f1" class="reveal">
+          <div class="field"><input id="phone" type="tel" inputmode="tel" placeholder=" " autocomplete="tel" required><label for="phone">মোবাইল নম্বর</label></div>
+          <button class="btn w" type="submit">কোড পাঠান →</button>
+          <div class="msg" id="m1" role="alert"></div>
+        </form>
+      </div>
+      <div class="step2">
+        <div class="eyebrow">যাচাই</div>
+        <h1>কোডটি লিখুন</h1>
+        <p id="sentTo"></p>
+        <div class="demo" id="demo"></div>
+        <form id="f2">
+          <div class="otp" id="otp"></div>
+          <button class="btn w" type="submit">লগইন করুন</button>
+          <div class="msg" id="m2" role="alert"></div>
+        </form>
+        <p class="alt"><a href="#" id="back">← নম্বর বদলান</a></p>
+      </div>
+      <p class="alt">এখনো সদস্য নন? <a href="register.html" id="regLink">নিবন্ধন করুন →</a></p>
+    </div>
+  </div>
+</main>
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), { bn } = window.SITE;
+  document.getElementById('otp').innerHTML = '<input inputmode="numeric" maxlength="1" aria-label="কোডের অঙ্ক">'.repeat(4);
+  const digits = s => s.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, '').replace(/^(88)?/, '');
+  let me = null; try { me = JSON.parse(localStorage.getItem('mzs.me') || 'null'); } catch (e) {}
+  let code = '';
+  if ((new URLSearchParams(location.search).get('next') || '').startsWith('upload.html')) document.getElementById('whyLogin').hidden = false;
+  const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+  $('f1').addEventListener('submit', e => {
+    e.preventDefault();
+    const p = digits($('phone').value);
+    // TODO: ask the server to send an SMS code. Without a server, only a member registered in this browser can log in.
+    if (!me || digits(me.phone || '') !== p) { $('m1').innerHTML = 'এই নম্বরে কোনো নিবন্ধন পাওয়া যায়নি। <a href="register.html">নিবন্ধন করুন</a>'; shake($('f1')); return; }
+    code = String(Math.floor(1000 + Math.random() * 9000));
+    $('sentTo').textContent = bn(me.phone) + ' নম্বরে ৪ অঙ্কের কোড পাঠানো হয়েছে।';
+    $('demo').textContent = 'ডেমো: SMS সার্ভার যুক্ত না থাকায় কোডটি এখানে দেখানো হচ্ছে — ' + bn(code);
+    $('card').classList.add('s2'); setTimeout(() => $('otp').firstElementChild.focus(), 100);
+  });
+  const boxes = () => [...$('otp').children];
+  $('otp').addEventListener('input', e => { const i = boxes().indexOf(e.target); e.target.value = digits(e.target.value).slice(-1); if (e.target.value && i < 3) boxes()[i + 1].focus(); });
+  $('otp').addEventListener('keydown', e => { const i = boxes().indexOf(e.target); if (e.key === 'Backspace' && !e.target.value && i > 0) boxes()[i - 1].focus(); });
+  $('otp').addEventListener('paste', e => { const t = digits(e.clipboardData.getData('text')).slice(0, 4); if (!t) return; e.preventDefault(); boxes().forEach((b, i) => b.value = t[i] || ''); });
+  $('f2').addEventListener('submit', e => {
+    e.preventDefault();
+    if (boxes().map(b => b.value).join('') !== code) { $('m2').textContent = 'কোড মেলেনি, আবার চেষ্টা করুন।'; shake($('otp')); return; }
+    try { localStorage.setItem('mzs.session', '1'); } catch (err) {}
+    // go back to the page that asked for the login (only pages of this site), otherwise the dashboard
+    const next = new URLSearchParams(location.search).get('next') || '';
+    const a = document.createElement('a'); a.href = /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : 'dashboard.html'; document.body.append(a); a.click();
+  });
+  $('back').addEventListener('click', e => { e.preventDefault(); $('card').classList.remove('s2'); });
+})();
+</script>
+</body>
+</html>
