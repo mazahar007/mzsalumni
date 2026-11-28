@@ -45,9 +45,21 @@
   /* ---------- sign in (one-time code) ---------- */
   const method = () => (window.LOGIN_METHOD === 'phone' ? 'phone' : 'email');
   const target = t => (method() === 'phone' ? { phone: t } : { email: t });
-  async function sendCode(t, create = true){
+  // the email carries both a 6-digit code (if the template shows {{ .Token }}) and a link;
+  // the link brings the member back to login.html, which finishes the sign-in
+  async function sendCode(t, create = true, next = ''){
     const sb = await client();
-    must(await sb.auth.signInWithOtp({ ...target(t), options: { shouldCreateUser: create } }));
+    const back = new URL('login.html', location.href); if (next) back.searchParams.set('next', next);
+    must(await sb.auth.signInWithOtp({ ...target(t), options: { shouldCreateUser: create, emailRedirectTo: back.href } }));
+  }
+  // arrived from the email link? (Supabase puts the session or an error in the address)
+  const fromLink = () => /[#&](access_token|error_description)=|[?&]code=/.test(location.href);
+  async function linkLogin(){
+    const sb = await client();                          // creating the client reads the session from the address
+    const err = new URLSearchParams(location.hash.slice(1)).get('error_description');
+    if (err) throw new Error(err);
+    for (let i = 0; i < 20; i++) { const { data } = await sb.auth.getSession(); if (data.session) return true; await new Promise(r => setTimeout(r, 150)); }
+    return false;
   }
   async function verifyCode(t, code){
     const sb = await client();
@@ -106,6 +118,6 @@
     return must(await sb.rpc(fn, { uid: id }));
   }
 
-  window.DB = { on, client, sessionSync, method, sendCode, verifyCode, signOut, upload, uploadImages,
+  window.DB = { on, client, sessionSync, method, sendCode, verifyCode, fromLink, linkLogin, signOut, upload, uploadImages,
     myProfile, saveDraft, submitProfile, publicProfiles, approvedPhotos, addPhoto, isAdmin, adminList, adminAct };
 })();

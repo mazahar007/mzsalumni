@@ -96,9 +96,10 @@
       const to = byEmail ? data.email.toLowerCase() : '+' + (d(data.phone).startsWith('880') ? d(data.phone) : '88' + d(data.phone));
       const b = form.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'কোড পাঠানো হচ্ছে…';
       try {
-        await DB.sendCode(to, true);
-        sessionStorage.setItem('mzs.reg', JSON.stringify(data));
         const next = sessionStorage.getItem('mzs.uploadDraft') ? 'upload.html' : 'dashboard.html#welcome';
+        await DB.sendCode(to, true, next);
+        // kept in localStorage too: the email link may open in a new tab
+        sessionStorage.setItem('mzs.reg', JSON.stringify(data)); localStorage.setItem('mzs.reg', JSON.stringify(data));
         const a = document.createElement('a'); a.href = 'login.html?to=' + encodeURIComponent(to) + '&next=' + encodeURIComponent(next); document.body.append(a); a.click();
       } catch (err) { alertMsg('কোড পাঠানো যায়নি: ' + err.message); b.disabled = false; b.textContent = 'নিবন্ধন সম্পন্ন করুন →'; }
       return;

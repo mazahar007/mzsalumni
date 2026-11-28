@@ -147,7 +147,7 @@
     if (!$('u-ok').checked) return say('ছবি প্রকাশের অনুমতির ঘরে টিক দিন।', 'err');
     // only logged-in members can send photos: keep what was filled in, log in, then come back and send
     if (!window.SITE.loggedIn) {
-      try { sessionStorage.setItem('mzs.uploadDraft', JSON.stringify({ meta, files: files.filter(f => f.st !== 'ok').map(f => f.data), auto: true })); } catch (err) {}
+      try { const __d = JSON.stringify({ meta, files: files.filter(f => f.st !== 'ok').map(f => f.data), auto: true }); sessionStorage.setItem('mzs.uploadDraft', __d); localStorage.setItem('mzs.uploadDraft', __d); } catch (err) {}
       say('ছবি পাঠাতে আগে লগইন করুন। লগইন পাতায় নিয়ে যাচ্ছি…');
       setTimeout(() => { const a = document.createElement('a'); a.href = 'login.html?next=' + encodeURIComponent('upload.html'); document.body.append(a); a.click(); }, 900);
       return;
@@ -166,14 +166,14 @@
 
   // back from the login page: restore the form and send it
   (() => {
-    let d = null; try { d = JSON.parse(sessionStorage.getItem('mzs.uploadDraft') || 'null'); } catch (e) {}
+    let d = null; try { d = JSON.parse(sessionStorage.getItem('mzs.uploadDraft') || localStorage.getItem('mzs.uploadDraft') || 'null'); } catch (e) {}
     if (!d) return;
     if (!window.SITE.loggedIn) { say('ছবি পাঠাতে লগইন করুন। আপনার দেওয়া তথ্য রাখা আছে।'); }
     $('u-name').value = d.meta.name || $('u-name').value; if (d.meta.batch) $('u-batch').value = d.meta.batch;
     const r = [...document.querySelectorAll('input[name=cat]')].find(x => x.value === d.meta.category); if (r) r.checked = true;
     $('u-cap').value = d.meta.caption || ''; $('u-ok').checked = true;
     files = (d.files || []).map(data => ({ data, st: '' })); draw();
-    if (window.SITE.loggedIn) { sessionStorage.removeItem('mzs.uploadDraft'); if (d.auto && files.length) setTimeout(() => $('upForm').requestSubmit(), 500); }
+    if (window.SITE.loggedIn) { sessionStorage.removeItem('mzs.uploadDraft'); localStorage.removeItem('mzs.uploadDraft'); if (d.auto && files.length) setTimeout(() => $('upForm').requestSubmit(), 500); }
   })();
   // tell people up front that sending needs a login
   if (!window.SITE.loggedIn) $('send').textContent = 'লগইন করে ছবি পাঠান →';
