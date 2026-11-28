@@ -147,6 +147,117 @@ create policy "media: owner or committee deletes" on storage.objects for delete 
   using (bucket_id = 'media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 
 -- =====================================================================
---  Make someone a committee admin (after they have logged in once):
---    insert into public.admins (user_id) select id from auth.users where email = 'name@example.com';
+--  PART 2 — Python admin panel (served at /admin)
+--  The panel talks to this database with the service_role key (kept only in Vercel's
+--  environment variables, never in the website), so none of the tables below has a
+--  public write policy. The website itself may only READ published content.
+-- =====================================================================
+
+-- photos added directly by the committee have no member behind them
+alter table public.photos alter column user_id drop not null;
+
+-- why a profile was sent back (shown to the member)
+alter table public.profiles add column if not exists review_note text;
+
+-- ---------- admin panel accounts ----------
+-- one super_admin (created with ADMIN_SETUP_KEY), everyone else is an admin who must be approved first
+create table if not exists public.staff (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 80),
+  email text not null,
+  password_hash text not null,
+  role text not null default 'admin' check (role in ('super_admin', 'admin')),
+  status text not null default 'pending' check (status in ('pending', 'active', 'suspended')),
+  failed_attempts int not null default 0,
+  locked_until timestamptz,
+  created_at timestamptz not null default now(),
+  approved_at timestamptz,
+  approved_by uuid,
+  last_login timestamptz
+);
+create unique index if not exists staff_email_key on public.staff (lower(email));
+create unique index if not exists staff_one_super_admin on public.staff (role) where role = 'super_admin';
+alter table public.staff enable row level security;
+revoke all on public.staff from anon, authenticated;            -- no policies: only service_role can touch it
+
+-- ---------- everything the committee posts ----------
+-- kind: notice | event | report | committee | leader | history | recipient   (fields live in data)
+create table if not exists public.site_content (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('notice', 'event', 'report', 'committee', 'leader', 'history', 'recipient')),
+  data jsonb not null default '{}'::jsonb,
+  sort int not null default 0,
+  published boolean not null default true,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists site_content_kind on public.site_content (kind, sort);
+alter table public.site_content enable row level security;
+drop policy if exists "content: public reads published" on public.site_content;
+create policy "content: public reads published" on public.site_content for select to anon, authenticated using (published);
+revoke insert, update, delete on public.site_content from anon, authenticated;
+grant select on public.site_content to anon, authenticated;
+
+-- ---------- site settings: contact {email,phone,address,facebook,youtube}, fund {goal,raised}, membership {general,life,donor} ----------
+create table if not exists public.site_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.site_settings enable row level security;
+drop policy if exists "settings: public read" on public.site_settings;
+create policy "settings: public read" on public.site_settings for select to anon, authenticated using (true);
+revoke insert, update, delete on public.site_settings from anon, authenticated;
+grant select on public.site_settings to anon, authenticated;
+
+-- ---------- messages from the website (visitors may only add; only the panel reads them) ----------
+create table if not exists public.contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 80),
+  batch text not null default '' check (char_length(batch) <= 20),
+  message text not null check (char_length(message) between 1 and 2000),
+  handled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.contact_messages enable row level security;
+drop policy if exists "messages: anyone may send" on public.contact_messages;
+create policy "messages: anyone may send" on public.contact_messages for insert to anon, authenticated with check (true);
+revoke all on public.contact_messages from anon, authenticated;
+grant insert (name, batch, message) on public.contact_messages to anon, authenticated;
+
+create table if not exists public.scholarship_applications (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 80),
+  class text not null default '' check (char_length(class) <= 40),
+  roll text not null default '' check (char_length(roll) <= 20),
+  phone text not null default '' check (char_length(phone) <= 30),
+  reason text not null default '' check (char_length(reason) <= 2000),
+  handled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.scholarship_applications enable row level security;
+drop policy if exists "applications: anyone may send" on public.scholarship_applications;
+create policy "applications: anyone may send" on public.scholarship_applications for insert to anon, authenticated with check (true);
+revoke all on public.scholarship_applications from anon, authenticated;
+grant insert (name, class, roll, phone, reason) on public.scholarship_applications to anon, authenticated;
+
+-- ---------- who did what in the admin panel ----------
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  staff_id uuid,
+  staff_name text,
+  action text not null,
+  detail text,
+  created_at timestamptz not null default now()
+);
+alter table public.audit_log enable row level security;
+revoke all on public.audit_log from anon, authenticated;
+
+-- (the older committee functions above — is_admin(), approve_profile() … and the `admins` table — still work
+--  but the admin panel no longer needs them: it approves with the service_role key.)
+
+-- =====================================================================
+--  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).
+--  Nothing has to be inserted by hand any more.
 -- =====================================================================

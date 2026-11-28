@@ -1,0 +1,26 @@
+.fund{background:var(--night);color:var(--on-night);border-radius:30px;padding:clamp(24px,4vw,44px);position:relative;overflow:hidden}
+  .fund::before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;background:var(--brick);filter:blur(80px);opacity:.5;right:-120px;top:-120px;animation:drift 12s ease-in-out infinite alternate}
+  .fund > *{position:relative}
+  .fund h2{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(28px,3.6vw,44px)}
+  .bar{height:16px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:22px 0 10px}
+  .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--brick),var(--brick-light),#e3a06a);transition:width 2s cubic-bezier(.2,.8,.2,1)}
+  .fundnums{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;color:var(--on-night-muted)}
+  .fundnums b{color:#fff;font-size:22px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,48px)}
+  @media (max-width:860px){.two{grid-template-columns:1fr}}
+  .elig{list-style:none;display:grid;gap:12px;margin-top:10px}
+  .elig li{display:flex;gap:12px;line-height:1.6;color:var(--muted)}
+  .elig li::before{content:"";flex:none;width:10px;height:10px;margin-top:8px;border-radius:50%;background:var(--brick)}
+  .form{background:#fff;border:1px solid var(--line);border-radius:26px;padding:clamp(20px,3vw,32px);display:grid;gap:14px}
+  .field{position:relative}
+  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:16px;padding:22px 14px 8px;border:1.5px solid var(--line);border-radius:14px;background:var(--cream);color:var(--ink);outline:none;appearance:none}
+  .field textarea{min-height:110px;resize:vertical}
+  .field label{position:absolute;left:15px;top:15px;color:var(--muted);pointer-events:none;transition:all .2s}
+  .field :focus{border-color:var(--brick);background:#fff}
+  .field :focus + label,.field input:not(:placeholder-shown) + label,.field textarea:not(:placeholder-shown) + label,.field select:valid + label{top:5px;font-size:12px;color:var(--brick)}
+  .ok{display:none;color:#2f7d4a;font-weight:600}
+  .recips{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .rc{background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px;text-align:center;transition:transform .3s}
+  .rc:hover{transform:translateY(-6px) rotate(-1deg)}
+  .rc img{width:80px;margin:0 auto 10px;border-radius:50%;background:var(--blush)}
+  .rc span{color:var(--muted);font-size:14px}

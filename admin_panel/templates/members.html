@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}সদস্য অ্যাকাউন্ট{% endblock %}
+{% block body %}<h1>সদস্য অ্যাকাউন্ট</h1><p class="muted">যাঁরা সাইটে নিবন্ধন করেছেন। লগইন বন্ধ করলে তিনি আর ঢুকতে পারবেন না।</p>
+<table><tr><th>ইমেইল</th><th>নাম · ব্যাচ</th><th>প্রোফাইল</th><th>নিবন্ধন</th><th>শেষ লগইন</th><th></th></tr>
+{% for m in rows %}<tr><td>{{ m.email }}</td><td>{{ m.name or '—' }}{% if m.batch %} · {{ m.batch }}{% endif %}</td><td>{{ m.status }}</td><td>{{ m.created }}</td><td>{{ m.last or '—' }}</td>
+<td class="row"><form method="post" action="{{ url_for('admin.member_action', mid=m.id, action='unban' if m.banned else 'ban') }}" data-confirm="{{ 'লগইন আবার চালু করবেন?' if m.banned else 'এই সদস্যের লগইন বন্ধ করবেন?' }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="page" value="{{ page }}"><button class="btn small {{ 'ok' if m.banned else 'ghost' }}">{{ 'চালু করুন' if m.banned else 'লগইন বন্ধ' }}</button></form>
+{% if staff.role == 'super_admin' %}<form method="post" action="{{ url_for('admin.member_action', mid=m.id, action='delete') }}" data-confirm="অ্যাকাউন্ট ও প্রোফাইল চিরতরে মুছে যাবে। নিশ্চিত?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger small">মুছুন</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="muted">কেউ নেই।</td></tr>{% endfor %}</table>
+<p class="row">{% if page > 1 %}<a class="btn ghost small" href="{{ url_for('admin.members', page=page-1) }}">← আগের</a>{% endif %}{% if more %}<a class="btn ghost small" href="{{ url_for('admin.members', page=page+1) }}">পরের →</a>{% endif %}</p>{% endblock %}

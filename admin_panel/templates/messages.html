@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}বার্তা ও আবেদন{% endblock %}
+{% block body %}<h1>বার্তা ও আবেদন</h1>
+<h2>যোগাযোগ পাতার বার্তা</h2>
+{% for m in msgs %}<div class="card"><div class="row" style="justify-content:space-between"><b>{{ m.name }}{% if m.batch %} · ব্যাচ {{ m.batch }}{% endif %}</b><span class="muted small">{{ m.created_at[:16].replace('T',' ') }} {% if m.handled %}<span class="tag approved">দেখা হয়েছে</span>{% endif %}</span></div>
+<p style="white-space:pre-line">{{ m.message }}</p><div class="row">{% if not m.handled %}<form method="post" action="{{ url_for('admin.message_action', which='contact', mid=m.id, action='handled') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ok small">দেখা হয়েছে</button></form>{% endif %}
+<form method="post" action="{{ url_for('admin.message_action', which='contact', mid=m.id, action='delete') }}" data-confirm="মুছবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger small">মুছুন</button></form></div></div>{% else %}<p class="muted">কোনো বার্তা নেই।</p>{% endfor %}
+<h2>মেধাবৃত্তির আবেদন</h2>
+{% for a in apps %}<div class="card"><div class="row" style="justify-content:space-between"><b>{{ a.name }} · {{ a.class }} · রোল {{ a.roll }}</b><span class="muted small">{{ a.created_at[:16].replace('T',' ') }} {% if a.handled %}<span class="tag approved">দেখা হয়েছে</span>{% endif %}</span></div>
+<p>অভিভাবকের ফোন: <b>{{ a.phone }}</b></p><p style="white-space:pre-line">{{ a.reason }}</p><div class="row">{% if not a.handled %}<form method="post" action="{{ url_for('admin.message_action', which='apply', mid=a.id, action='handled') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ok small">দেখা হয়েছে</button></form>{% endif %}
+<form method="post" action="{{ url_for('admin.message_action', which='apply', mid=a.id, action='delete') }}" data-confirm="মুছবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger small">মুছুন</button></form></div></div>{% else %}<p class="muted">কোনো আবেদন নেই।</p>{% endfor %}{% endblock %}

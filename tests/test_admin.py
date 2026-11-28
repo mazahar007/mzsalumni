@@ -1,0 +1,293 @@
+import io
+
+from conftest import KEY, post
+from admin_panel import create_app
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+PDF = b"%PDF-1.4\n" + b"0" * 50
+
+
+# ---------------------------------------------------------------- set-up & sign-in
+def test_missing_env_shows_setup_page(monkeypatch):
+    for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "FLASK_SECRET_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    r = create_app(testing=True).test_client().get("/admin/login")
+    assert r.status_code == 500 and "SUPABASE_URL" in r.get_data(as_text=True)
+
+
+def test_setup_needs_key_and_runs_once(make_client, db):
+    cl = make_client()
+    r = post(cl, "/admin/setup", {"setup_key": "wrong", "name": "ক খ", "email": "s@x.com", "password": "Strong-pass-1", "password2": "Strong-pass-1"}, page="/admin/setup")
+    assert r.status_code == 200 and not db.t["staff"]
+    r = post(cl, "/admin/setup", {"setup_key": KEY, "name": "ক খ", "email": "S@x.com", "password": "Strong-pass-1", "password2": "Strong-pass-1"}, page="/admin/setup")
+    assert r.status_code == 302 and db.t["staff"][0]["role"] == "super_admin" and db.t["staff"][0]["email"] == "s@x.com"
+    assert db.t["staff"][0]["password_hash"].startswith("pbkdf2:sha256")
+    assert cl.get("/admin/setup").status_code == 404                       # closed for good
+
+
+def test_setup_closed_without_key(db):
+    app = create_app(db=db, secret="s", setup_key="", testing=True)
+    assert app.test_client().get("/admin/setup").status_code == 404
+
+
+def test_weak_password_rejected(make_client, db):
+    r = post(make_client(), "/admin/setup", {"setup_key": KEY, "name": "ক খ", "email": "s@x.com", "password": "short", "password2": "short"}, page="/admin/setup")
+    assert r.status_code == 200 and not db.t["staff"]
+
+
+def test_login_required_and_redirect(make_client):
+    r = make_client().get("/admin/profiles")
+    assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+
+
+def test_csrf_enforced(make_client, super_client):
+    r = super_client.c.post("/admin/logout", data={})
+    assert r.status_code == 400
+    assert make_client().c.post("/admin/login", data={"email": "a@b.co", "password": "x"}).status_code == 400
+
+
+def test_register_pending_until_approved(make_client, db):
+    cl = make_client()
+    r = post(cl, "/admin/register", {"name": "নতুন", "email": "n@x.com", "password": "Another-pass-2", "password2": "Another-pass-2"}, page="/admin/register")
+    assert r.status_code == 200 and db.t["staff"][0]["status"] == "pending" and db.t["staff"][0]["role"] == "admin"
+    r = post(cl, "/admin/login", {"email": "n@x.com", "password": "Another-pass-2"}, page="/admin/login")
+    assert r.status_code == 200 and "অনুমোদন" in r.get_data(as_text=True)
+    assert cl.get("/admin/").status_code == 302
+
+
+def test_register_duplicate_and_honeypot(make_client, db):
+    cl = make_client()
+    d = {"name": "নতুন", "email": "n@x.com", "password": "Another-pass-2", "password2": "Another-pass-2"}
+    post(cl, "/admin/register", d, page="/admin/register")
+    post(cl, "/admin/register", d, page="/admin/register")
+    post(cl, "/admin/register", {**d, "email": "bot@x.com", "website": "spam"}, page="/admin/register")
+    assert [s["email"] for s in db.t["staff"]] == ["n@x.com"]
+
+
+def test_register_cannot_make_super(make_client, db):
+    post(make_client(), "/admin/register", {"name": "নতুন", "email": "n@x.com", "password": "Another-pass-2", "password2": "Another-pass-2", "role": "super_admin", "status": "active"}, page="/admin/register")
+    assert db.t["staff"][0]["role"] == "admin" and db.t["staff"][0]["status"] == "pending"
+
+
+def test_lockout_after_failures(make_client, db, super_client):
+    cl = make_client()
+    for _ in range(5):
+        post(cl, "/admin/login", {"email": "super@x.com", "password": "wrong-pass-123"}, page="/admin/login")
+    r = post(cl, "/admin/login", {"email": "super@x.com", "password": "Strong-pass-1"}, page="/admin/login")
+    assert r.status_code == 200 and "মিনিট" in r.get_data(as_text=True)
+
+
+def test_unknown_email_same_message(make_client):
+    r = post(make_client(), "/admin/login", {"email": "nobody@x.com", "password": "whatever-123"}, page="/admin/login")
+    assert "ইমেইল বা পাসওয়ার্ড ঠিক নয়" in r.get_data(as_text=True)
+
+
+def test_headers_and_cookie(super_client):
+    r = super_client.get("/admin/")
+    assert r.headers["X-Frame-Options"] == "DENY" and "script-src 'nonce-" in r.headers["Content-Security-Policy"]
+    assert "unsafe-inline'" not in r.headers["Content-Security-Policy"].split("script-src")[1]
+
+
+def test_session_cookie_flags(make_client, super_client):
+    cl = make_client()
+    r = post(cl, "/admin/login", {"email": "super@x.com", "password": "Strong-pass-1"}, page="/admin/login")
+    cookie = "; ".join(r.headers.getlist("Set-Cookie"))
+    assert "mzs_admin=" in cookie and "Path=/admin" in cookie and "HttpOnly" in cookie and "SameSite=Lax" in cookie
+
+
+# ---------------------------------------------------------------- roles
+def test_admin_cannot_use_super_pages(admin_client):
+    for url in ("/admin/staff", "/admin/settings", "/admin/audit"):
+        assert admin_client.get(url).status_code == 403
+    assert admin_client.get("/admin/profiles").status_code == 200
+
+
+def test_super_approves_and_suspends_staff(super_client, admin_client, db):
+    sid = [s for s in db.t["staff"] if s["email"] == "ad@x.com"][0]["id"]
+    assert admin_client.get("/admin/").status_code == 200
+    post(super_client, f"/admin/staff/{sid}/suspend", page="/admin/staff")
+    assert admin_client.get("/admin/").status_code == 302                  # kicked out at the next request
+    me = [s for s in db.t["staff"] if s["role"] == "super_admin"][0]["id"]
+    assert post(super_client, f"/admin/staff/{me}/remove", page="/admin/staff").status_code == 302
+    assert any(s["role"] == "super_admin" for s in db.t["staff"])          # the super admin cannot be removed
+
+
+def test_password_change_logs_out_others(super_client, make_client, db):
+    other = make_client()
+    post(other, "/admin/login", {"email": "super@x.com", "password": "Strong-pass-1"}, page="/admin/login")
+    assert other.get("/admin/").status_code == 200
+    r = post(super_client, "/admin/account", {"current": "Strong-pass-1", "password": "Brand-new-pass-9", "password2": "Brand-new-pass-9"}, page="/admin/account")
+    assert r.status_code == 302
+    assert other.get("/admin/").status_code == 302 and super_client.get("/admin/").status_code == 200
+
+
+# ---------------------------------------------------------------- profiles
+def _profile(db, status="pending", **extra):
+    sub = {"name": "মাজহারুল", "batch": 2006, "phone": "017", "email": "m@x.com", "showPhone": False, "showEmail": True, "photoSrc": "data:x", "photoOriginal": "data:y",
+           "dob": "2000-01-01", "blood": "A+", "bio": "hi", "photo": "https://x/p.png", "createdAt": "z", **extra}
+    row = {"id": "11111111-1111-4111-8111-111111111111", "status": status, "draft": sub, "submitted": sub if status == "pending" else None, "published": None, "submitted_at": "2026-11-01T00:00:00+00:00", "approved_at": None}
+    db.t["profiles"].append(row)
+    return row
+
+
+def test_approve_strips_private_fields(admin_client, db):
+    row = _profile(db)
+    assert post(admin_client, f"/admin/profiles/{row['id']}/approve", page="/admin/profiles").status_code == 302
+    pub = db.t["profiles"][0]
+    assert pub["status"] == "approved" and pub["submitted"] is None and pub["approved_at"]
+    p = pub["published"]
+    assert "phone" not in p and p["email"] == "m@x.com" and p["name"] == "মাজহারুল"
+    for k in ("photoSrc", "photoOriginal", "dob", "blood", "createdAt"):
+        assert k not in p
+
+
+def test_reject_keeps_published_and_sets_note(admin_client, db):
+    row = _profile(db)
+    row["published"] = {"name": "old"}
+    post(admin_client, f"/admin/profiles/{row['id']}/reject", {"note": "ছবি পরিষ্কার নয়"}, page="/admin/profiles")
+    r = db.t["profiles"][0]
+    assert r["status"] == "approved" and r["submitted"] is None and r["review_note"] == "ছবি পরিষ্কার নয়" and r["published"] == {"name": "old"}
+
+
+def test_unpublish(admin_client, db):
+    row = _profile(db, "approved")
+    row["published"] = {"name": "x"}
+    post(admin_client, f"/admin/profiles/{row['id']}/unpublish", page="/admin/profiles")
+    assert db.t["profiles"][0]["published"] is None and db.t["profiles"][0]["status"] == "draft"
+
+
+def test_profile_pages_render(admin_client, db):
+    row = _profile(db)
+    assert admin_client.get("/admin/profiles").status_code == 200
+    html = admin_client.get(f"/admin/profiles/{row['id']}").get_data(as_text=True)
+    assert "মাজহারুল" in html and "017" in html                           # the committee sees private fields
+    assert admin_client.get("/admin/profiles/not-a-uuid").status_code == 404
+
+
+# ---------------------------------------------------------------- content
+def test_notice_create_edit_toggle_delete(admin_client, db):
+    page = "/admin/content/notice/new"
+    r = post(admin_client, page, {"title": "", "body": "x", "date": "2026-11-20"}, page=page)
+    assert r.status_code == 400 and not db.t["site_content"]
+    r = post(admin_client, page, {"title": "পুনর্মিলনী", "cat": "ইভেন্ট", "date": "2026-11-20", "body": "বিস্তারিত", "pin": "on", "published": "on", "sort": "3"}, page=page)
+    assert r.status_code == 302
+    row = db.t["site_content"][0]
+    assert row["kind"] == "notice" and row["data"]["pin"] is True and row["sort"] == 3 and row["published"] is True and row["created_by"]
+    edit = f"/admin/content/notice/{row['id']}"
+    post(admin_client, edit, {"title": "নতুন শিরোনাম", "cat": "সাধারণ", "date": "2026-11-21", "body": "b"}, page=edit)
+    assert db.t["site_content"][0]["data"]["title"] == "নতুন শিরোনাম" and db.t["site_content"][0]["published"] is False
+    post(admin_client, edit + "/toggle", page="/admin/content/notice")
+    assert db.t["site_content"][0]["published"] is True
+    post(admin_client, edit + "/delete", page="/admin/content/notice")
+    assert not db.t["site_content"]
+
+
+def test_event_datetime_becomes_bd_time(admin_client, db):
+    page = "/admin/content/event/new"
+    post(admin_client, page, {"title": "পুনর্মিলনী", "date": "2027-01-22T16:00", "published": "on"}, page=page)
+    assert db.t["site_content"][0]["data"]["date"] == "2027-01-22T16:00:00+06:00"
+    assert "2027-01-22T16:00" in admin_client.get(f"/admin/content/event/{db.t['site_content'][0]['id']}").get_data(as_text=True)
+
+
+def test_validation_of_number_and_select(admin_client, db):
+    page = "/admin/content/report/new"
+    r = post(admin_client, page, {"title": "t", "type": "হ্যাক", "year": "20xx"}, page=page)
+    assert r.status_code == 400 and not db.t["site_content"]
+
+
+def test_upload_accepts_real_files_only(admin_client, db):
+    page = "/admin/content/report/new"
+    ok = post(admin_client, page, {"title": "বার্ষিক", "type": "বার্ষিক প্রতিবেদন", "year": "2025", "file": (io.BytesIO(PDF), "x.pdf")}, page=page, content_type="multipart/form-data")
+    assert ok.status_code == 302
+    url = db.t["site_content"][0]["data"]["file"]
+    assert url.endswith(".pdf") and any(p.endswith(".pdf") for p in db.files)
+    fake = post(admin_client, page, {"title": "x", "type": "আয়-ব্যয়", "year": "2025", "file": (io.BytesIO(b"<script>alert(1)</script>"), "evil.pdf")}, page=page, content_type="multipart/form-data")
+    assert fake.status_code == 400 and len(db.t["site_content"]) == 1
+    big = post(admin_client, page, {"title": "x", "type": "আয়-ব্যয়", "year": "2025", "file": (io.BytesIO(PDF + b"0" * (4 * 1024 * 1024)), "big.pdf")}, page=page, content_type="multipart/form-data")
+    assert big.status_code in (400, 413)
+
+
+def test_replacing_a_file_removes_the_old_one(admin_client, db):
+    page = "/admin/content/committee/new"
+    post(admin_client, page, {"role": "সভাপতি", "name": "ক", "photo": (io.BytesIO(PNG), "a.png"), "published": "on"}, page=page, content_type="multipart/form-data")
+    row = db.t["site_content"][0]
+    old = db.path_from_url(row["data"]["photo"])
+    edit = f"/admin/content/committee/{row['id']}"
+    post(admin_client, edit, {"role": "সভাপতি", "name": "ক", "photo": (io.BytesIO(PNG + b"1"), "b.png"), "published": "on"}, page=edit, content_type="multipart/form-data")
+    assert old not in db.files and len(db.files) == 1
+
+
+def test_unknown_kind_404(admin_client):
+    assert admin_client.get("/admin/content/hack").status_code == 404
+    assert admin_client.get("/admin/content/notice/nope").status_code == 404
+
+
+def test_xss_is_escaped_in_lists(admin_client, db):
+    page = "/admin/content/notice/new"
+    post(admin_client, page, {"title": "<script>alert(1)</script>", "date": "2026-11-20", "body": "b", "published": "on"}, page=page)
+    html = admin_client.get("/admin/content/notice").get_data(as_text=True)
+    assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
+
+
+# ---------------------------------------------------------------- photos, members, messages, settings
+def test_photo_approve_and_delete(admin_client, db):
+    db.t["photos"].append({"id": "22222222-2222-4222-8222-222222222222", "name": "ক", "batch": 1995, "category": "ক্লাসরুম", "caption": "", "path": "u/1.jpg", "url": "https://x/u/1.jpg", "status": "pending"})
+    db.files["u/1.jpg"] = (b"x", "image/jpeg")
+    post(admin_client, "/admin/photos/22222222-2222-4222-8222-222222222222/approve", page="/admin/photos")
+    assert db.t["photos"][0]["status"] == "approved" and db.t["photos"][0]["approved_at"]
+    post(admin_client, "/admin/photos/22222222-2222-4222-8222-222222222222/delete", page="/admin/photos")
+    assert not db.t["photos"] and "u/1.jpg" not in db.files
+
+
+def test_admin_adds_gallery_photo(admin_client, db):
+    r = post(admin_client, "/admin/photos/add", {"name": "ক", "batch": "1990", "category": "পুনর্মিলনী", "file": (io.BytesIO(PNG), "a.png")}, page="/admin/photos", content_type="multipart/form-data")
+    assert r.status_code == 302 and db.t["photos"][0]["status"] == "approved" and db.t["photos"][0]["user_id"] is None
+
+
+def test_members_ban_unban_delete(admin_client, super_client, db):
+    uid = "33333333-3333-4333-8333-333333333333"
+    db.users.append({"id": uid, "email": "m@x.com", "created_at": "2026-01-01T00:00:00Z"})
+    post(admin_client, f"/admin/members/{uid}/ban", page="/admin/members")
+    assert uid in db.banned
+    post(admin_client, f"/admin/members/{uid}/unban", page="/admin/members")
+    assert uid not in db.banned
+    assert post(admin_client, f"/admin/members/{uid}/delete", page="/admin/members").status_code == 403
+    post(super_client, f"/admin/members/{uid}/delete", page="/admin/members")
+    assert not db.users
+
+
+def test_messages_flow(admin_client, db):
+    mid = "44444444-4444-4444-8444-444444444444"
+    db.t["contact_messages"].append({"id": mid, "name": "ক", "batch": "95", "message": "হ্যালো", "handled": False, "created_at": "2026-11-01T00:00:00+00:00"})
+    assert "হ্যালো" in admin_client.get("/admin/messages").get_data(as_text=True)
+    post(admin_client, f"/admin/messages/contact/{mid}/handled", page="/admin/messages")
+    assert db.t["contact_messages"][0]["handled"] is True
+    post(admin_client, f"/admin/messages/contact/{mid}/delete", page="/admin/messages")
+    assert not db.t["contact_messages"]
+
+
+def test_settings_and_seed(super_client, db):
+    r = post(super_client, "/admin/settings", {"email": "a@b.org", "phone": "017", "address": "ময়মনসিংহ", "facebook": "https://fb.com/x", "youtube": "javascript:alert(1)", "goal": "500000", "raised": "1000", "general": "৫০০"}, page="/admin/settings")
+    assert r.status_code == 302
+    s = {x["key"]: x["value"] for x in db.t["site_settings"]}
+    assert s["contact"]["email"] == "a@b.org" and s["contact"]["youtube"] == "" and s["contact"]["facebook"] == "https://fb.com/x"
+    assert s["fund"] == {"goal": 500000, "raised": 1000}
+    post(super_client, "/admin/settings/seed", page="/admin/settings")
+    assert db.t["site_content"] and all(r["published"] is False for r in db.t["site_content"])
+    n = len(db.t["site_content"])
+    post(super_client, "/admin/settings/seed", page="/admin/settings")
+    assert len(db.t["site_content"]) == n                                  # never duplicates
+
+
+def test_audit_log_records_actions(admin_client, super_client, db):
+    page = "/admin/content/notice/new"
+    post(admin_client, page, {"title": "t", "date": "2026-11-20", "body": "b"}, page=page)
+    html = super_client.get("/admin/audit").get_data(as_text=True)
+    assert "notice.create" in html and "login" in html
+
+
+def test_dashboard_counts(admin_client, db):
+    import re
+    _profile(db)
+    html = admin_client.get("/admin/").get_data(as_text=True)
+    assert re.search(r"<b>1</b>সদস্য প্রোফাইল", html)

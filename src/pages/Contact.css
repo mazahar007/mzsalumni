@@ -1,0 +1,22 @@
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:-70px;position:relative;z-index:2}
+  .ccard{background:#fff;border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 20px 40px rgba(60,20,15,.06);transition:transform .3s}
+  .ccard:hover{transform:translateY(-6px)}
+  .ccard .ic{width:48px;height:48px;border-radius:14px;background:var(--blush);display:grid;place-items:center;margin-bottom:14px}
+  .ccard .ic svg{width:24px;height:24px;stroke:var(--brick);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ccard h3{font-size:18px} .ccard p{color:var(--muted);line-height:1.7;user-select:all}
+  .cpy{margin-top:10px;font:inherit;font-size:13px;border:1.5px solid var(--line);background:none;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--ink)}
+  .cpy.ok{background:var(--brick);color:#fff;border-color:var(--brick)}
+  .two{display:grid;grid-template-columns:1fr 1.2fr;gap:clamp(24px,5vw,64px)}
+  @media (max-width:860px){.two{grid-template-columns:1fr}}
+  .form{display:grid;gap:14px}
+  .field{position:relative}
+  .field input,.field textarea{width:100%;font:inherit;font-size:16px;padding:22px 14px 8px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);outline:none;resize:vertical}
+  .field textarea{min-height:140px}
+  .field label{position:absolute;left:15px;top:15px;color:var(--muted);pointer-events:none;transition:all .2s}
+  .field input:focus,.field textarea:focus{border-color:var(--brick)}
+  .field :focus + label,.field :not(:placeholder-shown) + label{top:5px;font-size:12px;color:var(--brick)}
+  .sent-msg{display:none;color:var(--brick);font-weight:600}
+  .mapcard{border-radius:28px;overflow:hidden;position:relative;min-height:320px;background:url(/art/poster.jpg) 50% 40%/cover;display:flex;align-items:flex-end}
+  .mapcard::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(18,9,7,.85),rgba(18,9,7,.1))}
+  .mapcard div{position:relative;padding:26px;color:#fff}
+  .mapcard h3{font-size:24px;margin-bottom:10px}

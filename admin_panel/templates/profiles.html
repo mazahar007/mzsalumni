@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}সদস্য প্রোফাইল{% endblock %}
+{% block body %}<h1>সদস্য প্রোফাইল</h1><p class="muted">সদস্যরা জমা দিলে এখানে আসে। অনুমোদন দিলে ডিরেক্টরিতে সবাই দেখতে পায়।</p>
+<div class="tabs">{% for k, l in [('pending','অপেক্ষায়'),('approved','প্রকাশিত'),('rejected','ফেরত'),('draft','খসড়া'),('all','সব')] %}<a class="{{ 'on' if status == k }}" href="{{ url_for('admin.profiles', status=k) }}">{{ l }}</a>{% endfor %}</div>
+{% if items %}<table><tr><th>নাম</th><th>ব্যাচ</th><th>পেশা · শহর</th><th>অবস্থা</th><th></th></tr>
+{% for p in items %}<tr><td><b>{{ p.name }}</b></td><td>{{ p.d.batch or '—' }}</td><td>{{ p.d.prof or '' }}{% if p.d.city %} · {{ p.d.city }}{% endif %}</td>
+<td><span class="tag {{ p.status }}">{{ {'pending':'অপেক্ষায়','approved':'প্রকাশিত','rejected':'ফেরত','draft':'খসড়া'}[p.status] }}</span></td>
+<td><a class="btn small" href="{{ url_for('admin.profile', pid=p.id) }}">দেখুন</a></td></tr>{% endfor %}</table>
+{% else %}<p class="muted">কিছু নেই।</p>{% endif %}{% endblock %}

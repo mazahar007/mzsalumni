@@ -1,2 +1,5 @@
 source
 supabase
+tests
+node_modules
+.pytest_cache

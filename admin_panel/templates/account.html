@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}পাসওয়ার্ড{% endblock %}
+{% block body %}<h1>পাসওয়ার্ড বদলান</h1><p class="muted">বদলালে অন্য সব ডিভাইসে আপনি লগআউট হয়ে যাবেন।</p>
+<div class="card" style="max-width:460px"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>বর্তমান পাসওয়ার্ড</label><input type="password" name="current" required autocomplete="current-password">
+<label>নতুন পাসওয়ার্ড</label><input type="password" name="password" required autocomplete="new-password">
+<label>আবার নতুন পাসওয়ার্ড</label><input type="password" name="password2" required autocomplete="new-password">
+<p><button class="btn">বদলান</button></p></form></div>{% endblock %}

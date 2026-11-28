@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ k.label }}{% endblock %}
+{% block body %}<p><a href="{{ url_for('admin.content_list', kind=kind) }}">← {{ k.plural }}</a></p>
+<h1>{{ 'সম্পাদনা' if row else 'নতুন' }} {{ k.label }}</h1>
+{% for e in errors %}<div class="flash err">{{ e }}</div>{% endfor %}
+<div class="card"><form method="post" enctype="multipart/form-data" action="{{ url_for('admin.content_edit', kind=kind, cid=row.id) if row else url_for('admin.content_new', kind=kind) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+{% for f in k.fields %}{% set v = (form.get(f.name) if form else data.get(f.name)) %}{% if v is none %}{% set v = '' %}{% endif %}
+{% if f.type == 'checkbox' %}<label class="check"><input type="checkbox" name="{{ f.name }}" {{ 'checked' if (form and form.get(f.name) == 'on') or (not form and data.get(f.name)) }}> {{ f.label }}</label>
+{% else %}<label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} *{% endif %}</label>
+{% if f.type == 'textarea' %}<textarea id="f-{{ f.name }}" name="{{ f.name }}" maxlength="{{ f.max }}">{{ v }}</textarea>
+{% elif f.type == 'select' %}<select id="f-{{ f.name }}" name="{{ f.name }}"><option value="">—</option>{% for o in f.options %}<option {{ 'selected' if v == o }}>{{ o }}</option>{% endfor %}</select>
+{% elif f.type == 'profile' %}<select id="f-{{ f.name }}" name="{{ f.name }}"><option value="">— নেই —</option>{% for id, label in profiles %}<option value="{{ id }}" {{ 'selected' if v == id }}>{{ label }}</option>{% endfor %}</select>
+{% elif f.type == 'datetime' %}<input id="f-{{ f.name }}" type="datetime-local" name="{{ f.name }}" value="{{ (v[:16] if v and not form else v) }}">
+{% elif f.type == 'date' %}<input id="f-{{ f.name }}" type="date" name="{{ f.name }}" value="{{ v }}">
+{% elif f.type == 'number' %}<input id="f-{{ f.name }}" type="number" name="{{ f.name }}" value="{{ v }}" min="0" max="9999">
+{% elif f.type in ('image', 'file') %}{% set cur = data.get(f.name) %}{% if cur %}{% if f.type == 'image' or cur.endswith(('.jpg','.png','.webp')) %}<img class="pv" src="{{ cur }}" alt="">{% else %}<p><a href="{{ cur }}" target="_blank" rel="noopener">বর্তমান ফাইল ↗</a></p>{% endif %}<label class="check"><input type="checkbox" name="{{ f.name }}__remove"> সরিয়ে ফেলুন</label>{% endif %}
+<input id="f-{{ f.name }}" type="file" name="{{ f.name }}" accept="{{ 'image/jpeg,image/png,image/webp' if f.type == 'image' else 'application/pdf,image/jpeg,image/png,image/webp' }}">
+{% else %}<input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ v }}" maxlength="{{ f.max }}">{% endif %}
+{% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}{% endif %}{% endfor %}
+<div class="two"><div><label for="f-sort">ক্রম <span class="muted">(ছোট সংখ্যা আগে দেখায়)</span></label><input id="f-sort" type="number" name="sort" value="{{ form.get('sort') if form else (row.sort if row else 0) }}" min="-9999" max="9999"></div></div>
+<label class="check"><input type="checkbox" name="published" {{ 'checked' if (form and form.get('published') == 'on') or (not form and (row.published if row else true)) }}> সাইটে প্রকাশ করুন</label>
+<p><button class="btn">সংরক্ষণ করুন</button></p></form></div>{% endblock %}

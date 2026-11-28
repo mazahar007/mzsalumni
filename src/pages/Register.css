@@ -1,0 +1,27 @@
+.reg{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(24px,5vw,64px);align-items:start}
+  @media (max-width:860px){.reg{grid-template-columns:1fr}}
+  .steps{list-style:none;display:grid;gap:4px;margin-top:20px;counter-reset:s}
+  .steps li{display:flex;gap:14px;align-items:center;padding:14px 0;color:var(--muted);border-bottom:1px solid var(--line);transition:color .3s}
+  .steps li::before{counter-increment:s;content:counter(s);width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;font-weight:700;transition:all .3s}
+  .steps li.on{color:var(--ink)} .steps li.on::before{background:var(--brick);border-color:var(--brick);color:#fff}
+  .steps li.done::before{content:"✓";background:var(--blush);border-color:var(--blush);color:var(--brick)}
+  .form{background:#fff;border:1px solid var(--line);border-radius:28px;padding:clamp(20px,3vw,34px);display:grid;grid-template-columns:1fr 1fr;gap:16px;position:relative;overflow:hidden;box-shadow:0 30px 60px rgba(60,20,15,.06);margin-top:-80px}
+  @media (max-width:860px){.form{margin-top:0}}
+  .form .full{grid-column:1/-1}
+  @media (max-width:560px){.form{grid-template-columns:1fr}}
+  .field{position:relative}
+  .field input,.field select{width:100%;font:inherit;font-size:16px;padding:22px 14px 8px;border:1.5px solid var(--line);border-radius:14px;background:var(--cream);color:var(--ink);outline:none;transition:border-color .2s, background .2s;appearance:none}
+  .field label{position:absolute;left:15px;top:15px;color:var(--muted);pointer-events:none;transition:all .2s}
+  .field input:focus,.field select:focus{border-color:var(--brick);background:#fff}
+  .field input:focus + label,.field input:not(:placeholder-shown) + label,.field select:valid + label{top:5px;font-size:12px;color:var(--brick)}
+  .field::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:2px;background:var(--brick);transform:scaleX(0);transition:transform .35s}
+  .field:focus-within::after{transform:scaleX(1)}
+  .form .btn{justify-content:center}
+  .done{position:absolute;inset:0;background:#fff;display:grid;place-items:center;text-align:center;opacity:0;visibility:hidden;transition:opacity .5s;padding:20px}
+  .form.sent .done{opacity:1;visibility:visible}
+  .done svg{width:96px;height:96px;margin:0 auto}
+  .done circle{stroke:var(--brick);stroke-width:4;fill:none;stroke-dasharray:290;stroke-dashoffset:290;transition:stroke-dashoffset .8s .1s ease}
+  .done path{stroke:var(--brick);stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;transition:stroke-dashoffset .5s .8s ease}
+  .form.sent .done circle,.form.sent .done path{stroke-dashoffset:0}
+  .conf{position:absolute;width:10px;height:14px;top:-20px;border-radius:2px;animation:fall 1.6s ease-in forwards}
+  @keyframes fall{to{transform:translateY(560px) rotate(540deg);opacity:0}}

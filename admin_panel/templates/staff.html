@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}এডমিন তালিকা{% endblock %}
+{% block body %}<h1>এডমিন তালিকা</h1><p class="muted">নতুন এডমিন নিজে <code>/admin/register</code> থেকে আবেদন করেন; আপনি অনুমোদন দিলে তিনি লগইন করতে পারেন।</p>
+<table><tr><th>নাম</th><th>ইমেইল</th><th>ভূমিকা</th><th>অবস্থা</th><th>শেষ লগইন</th><th></th></tr>
+{% for s in rows %}<tr><td><b>{{ s.name }}</b></td><td>{{ s.email }}</td><td>{% if s.role == 'super_admin' %}<span class="tag super">সুপার এডমিন</span>{% else %}এডমিন{% endif %}</td>
+<td><span class="tag {{ s.status }}">{{ {'pending':'অপেক্ষায়','active':'সক্রিয়','suspended':'স্থগিত'}[s.status] }}</span></td><td>{{ (s.last_login or '—')[:16].replace('T',' ') }}</td>
+<td class="row">{% if s.role != 'super_admin' %}
+{% if s.status == 'pending' %}<form method="post" action="{{ url_for('admin.staff_action', sid=s.id, action='approve') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ok small">অনুমোদন</button></form>{% endif %}
+{% if s.status == 'active' %}<form method="post" action="{{ url_for('admin.staff_action', sid=s.id, action='suspend') }}" data-confirm="স্থগিত করবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost small">স্থগিত</button></form>{% endif %}
+{% if s.status == 'suspended' %}<form method="post" action="{{ url_for('admin.staff_action', sid=s.id, action='activate') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ok small">চালু</button></form>{% endif %}
+<form method="post" action="{{ url_for('admin.staff_action', sid=s.id, action='remove') }}" data-confirm="অ্যাকাউন্টটি মুছে ফেলবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger small">মুছুন</button></form>{% endif %}</td></tr>{% endfor %}</table>{% endblock %}

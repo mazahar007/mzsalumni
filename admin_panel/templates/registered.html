@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block title %}আবেদন জমা হয়েছে{% endblock %}
+{% block auth %}<div class="card"><h1>✓ আবেদন জমা হয়েছে</h1><p>সুপার এডমিন যাচাই করে অনুমোদন দিলে আপনি এই ইমেইল-পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।</p><p><a class="btn ghost" href="{{ url_for('admin.login') }}">লগইন পাতা</a></p></div>{% endblock %}

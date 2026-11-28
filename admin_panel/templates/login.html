@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}লগইন{% endblock %}
+{% block auth %}<div class="card"><h1>অ্যাডমিন লগইন</h1><p class="muted">ময়মনসিংহ জিলা স্কুল অ্যালামনাই</p>
+<form method="post" action="{{ url_for('admin.login', next=request.args.get('next')) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label for="email">ইমেইল</label><input id="email" type="email" name="email" required autocomplete="username" autofocus>
+<label for="pw">পাসওয়ার্ড</label><input id="pw" type="password" name="password" required autocomplete="current-password">
+<p><button class="btn">লগইন</button></p></form>
+<p class="small muted">নতুন এডমিন? <a href="{{ url_for('admin.register') }}">অ্যাকাউন্টের জন্য আবেদন করুন</a> — সুপার এডমিন অনুমোদন দিলে চালু হবে।</p>
+{% if can_setup %}<p class="small"><a href="{{ url_for('admin.setup') }}">প্রথমবার? সুপার এডমিন তৈরি করুন →</a></p>{% endif %}</div>{% endblock %}

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}<p><a href="{{ url_for('admin.profiles') }}">← সব প্রোফাইল</a></p>
+<h1>{{ name }} <span class="tag {{ r.status }}">{{ r.status }}</span></h1>
+{% if r.review_note %}<p class="flash warn">ফেরত পাঠানোর নোট: {{ r.review_note }}</p>{% endif %}
+<div class="card">
+<p class="muted">{{ 'জমা পড়া কপি (অনুমোদনের অপেক্ষায়)' if r.submitted else 'সদস্যের খসড়া' }}</p>
+<div class="row" style="align-items:flex-start;gap:20px">
+{% if d.photo %}<div><img class="pv" src="{{ d.photo }}" alt="ছবি"></div>{% endif %}
+{% if d.cover %}<div><img class="pv" style="max-width:300px" src="{{ d.cover }}" alt="কভার"></div>{% endif %}</div>
+<dl class="kv">
+{% for key, label in [('name','নাম'),('batch','ব্যাচ'),('section','শাখা'),('prof','পেশা'),('designation','পদবি'),('org','প্রতিষ্ঠান'),('university','উচ্চশিক্ষা'),('city','শহর'),('country','দেশ'),('bio','পরিচিতি'),('phone','ফোন (ব্যক্তিগত)'),('email','ইমেইল (ব্যক্তিগত)'),('facebook','ফেসবুক'),('linkedin','লিংকডইন')] %}
+{% if d.get(key) %}<dt>{{ label }}</dt><dd>{{ d.get(key) }}</dd>{% endif %}{% endfor %}
+<dt>ফোন প্রকাশ</dt><dd>{{ 'হ্যাঁ' if d.showPhone else 'না (ডিরেক্টরিতে লুকানো থাকবে)' }}</dd>
+<dt>ইমেইল প্রকাশ</dt><dd>{{ 'হ্যাঁ' if d.showEmail else 'না (ডিরেক্টরিতে লুকানো থাকবে)' }}</dd>
+{% if d.career %}<dt>কর্মজীবন</dt><dd>{% for c in d.career %}{{ c[0] }} — {{ c[1] }}<br>{% endfor %}</dd>{% endif %}
+</dl>
+{% if d.photos %}<h2>স্মৃতির ছবি</h2><div class="thumbs">{% for u in d.photos %}<div class="thumb"><img src="{{ u }}" alt=""></div>{% endfor %}</div>{% endif %}
+</div>
+<div class="card"><div class="row">
+{% if r.submitted %}<form method="post" action="{{ url_for('admin.profile_action', pid=r.id, action='approve') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ url_for('admin.profiles') }}"><button class="btn ok">✓ অনুমোদন দিন</button></form>
+<form method="post" action="{{ url_for('admin.profile_action', pid=r.id, action='reject') }}" class="row"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="text" name="note" maxlength="300" placeholder="ফেরত দেওয়ার কারণ (সদস্য দেখবেন)" style="width:280px"><button class="btn danger">ফেরত পাঠান</button></form>{% endif %}
+{% if pub %}<form method="post" action="{{ url_for('admin.profile_action', pid=r.id, action='unpublish') }}" data-confirm="প্রোফাইলটি ডিরেক্টরি থেকে নামাবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost">ডিরেক্টরি থেকে নামান</button></form>{% endif %}
+</div>{% if not r.submitted and not pub %}<p class="muted small">সদস্য এখনো জমা দেননি।</p>{% endif %}</div>{% endblock %}

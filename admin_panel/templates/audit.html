@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block title %}কাজের লগ{% endblock %}
+{% block body %}<h1>কাজের লগ</h1><p class="muted">কে কখন কী করেছেন (সর্বশেষ ১৫০টি)।</p>
+<table><tr><th>সময়</th><th>কে</th><th>কাজ</th><th>বিবরণ</th></tr>{% for a in rows %}<tr><td class="small">{{ a.created_at[:16].replace('T',' ') }}</td><td>{{ a.staff_name or '—' }}</td><td><code>{{ a.action }}</code></td><td>{{ a.detail or '' }}</td></tr>{% else %}<tr><td colspan="4" class="muted">কিছু নেই।</td></tr>{% endfor %}</table>{% endblock %}

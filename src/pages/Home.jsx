@@ -1,0 +1,405 @@
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import './Home.css';
+import Page from '../components/Page.jsx';
+import { Reveal, Split, CountUp, Magnet } from '../components/Fx.jsx';
+import { TLink } from '../components/Transition.jsx';
+import { useContent, useSettings } from '../lib/content.js';
+import { publicProfiles } from '../lib/api.js';
+import { bn, clamp, seg, ease, dateParts, reduced as isReduced } from '../lib/util.js';
+import { THIS_YEAR, FIRST_YEAR } from '../data/constants.js';
+
+/* ---- the gate-opening hero: scroll-driven layers, sound and the campus tour video ---- */
+function useHero() {
+  useEffect(() => {
+  let dead = false; const offs = [];
+  const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); offs.push(() => t.removeEventListener(ev, fn, o)); };
+
+  const $ = id => document.getElementById(id);
+  const nav = document.getElementById('nav');
+  const track = $('home'), far = $('far'), near = $('near'), leafL = $('leafL'), leafR = $('leafR'),
+        whiteout = $('whiteout'), hint = $('hint'), glow = $('glow'),
+        vignette = $('vignette');
+  const reduced = isReduced();
+
+
+  /* ================= SOUND (Web Audio, no files needed) ================= */
+  /* real gate recording (CC0, see assets/sounds/CREDITS.txt); it plays while the gate moves */
+  const Sound = {
+    el: null, on: false, idle: 0,
+    init(){ if (this.el) return; this.el = new Audio('/sounds/gate-open.mp3'); this.el.preload = 'auto'; },
+    update(speed, open, dir){
+      const a = this.el; if (!a || !this.on) return;
+      const moving = speed > .015 && open > .003 && open < .997;
+      if (moving){
+        this.idle = 0;
+        if (a.paused){
+          const dur = a.duration || 5.7;
+          a.currentTime = dir >= 0 ? Math.min(dur - .8, open * (dur - .8)) : Math.max(0, (1 - open) * (dur - .8));
+          a.play().catch(() => {});
+        }
+        a.playbackRate = clamp(.75 + speed * .9, .75, 1.5);
+        a.volume = clamp(.35 + speed * 1.4, 0, 1);
+      } else if (!a.paused && ++this.idle > 8){
+        a.volume = Math.max(0, a.volume - .12);
+        if (a.volume <= .02) a.pause();
+      }
+    },
+    async enable(){ this.init(); this.on = true; $('soundToggle').textContent = '🔊';
+      try { this.el.muted = true; await this.el.play(); this.el.pause(); this.el.currentTime = 0; } catch (e) {} this.el.muted = false; },
+    disable(){ this.on = false; if (this.el) this.el.pause(); $('soundToggle').textContent = '🔇'; }
+  };
+
+  /* ================= INTRO ================= */
+  const intro = $('intro');
+  const closeIntro = () => { intro.classList.add('hide'); $('soundToggle').hidden = false; };
+  $('enterSound').onclick = () => { Sound.enable(); closeIntro(); };
+  $('enterMute').onclick = () => { Sound.disable(); closeIntro(); };
+  on(window, 'wheel', () => { if (!intro.classList.contains('hide')) closeIntro(); }, {passive:true, once:true});
+  on(window, 'touchstart', () => { if (!intro.classList.contains('hide')) { Sound.enable(); closeIntro(); } }, {passive:true, once:true});
+  $('soundToggle').onclick = () => Sound.on ? Sound.disable() : Sound.enable();
+  // sound is ON by default; the first click / tap / key press anywhere unlocks audio in the browser
+  Sound.init(); Sound.on = true;
+  let unlocked = false; const unlock = () => { if (unlocked) return; unlocked = true; if (Sound.on) Sound.enable();  };
+  on(window, 'pointerdown', unlock); on(window, 'keydown', unlock);
+
+
+  /* ================= SCROLL ANIMATION ================= */
+  let target = 0, current = 0, lastOpen = 0, clicked = false, slammed = false;
+
+  function progress(){
+    const r = track.getBoundingClientRect();
+    const total = track.offsetHeight - innerHeight;
+    return clamp(-r.top / total);
+  }
+
+  // move a layer so that rect R (fractions of the photo) ends up covering the screen
+  function frame_to(el, R, t, mult = 1, extra = 1, bob = 0){
+    const W = el.offsetWidth, H = el.offsetHeight;
+    const need = Math.max(innerWidth / (W*R[2]), innerHeight / (H*R[3])) * 1.03;
+    const s = (1 + t * (need*mult - 1)) * extra;
+    const ox = (R[0] + R[2]/2 - .5) * W, oy = (R[1] + R[3]/2 - .5) * H;
+    el.style.transform = `translate(-50%, calc(-50% + ${bob.toFixed(2)}px)) scale(${s.toFixed(4)}) translate(${(-ox*t).toFixed(1)}px, ${(-oy*t).toFixed(1)}px)`;
+  }
+  const OPENING = [.3654, .4412, .2713, .4176];   // inside of the arch, below the curve
+
+  // move a layer toward the arch opening; S = how much closer it gets (near things grow more)
+  function push(el, t, S, bob = 0){
+    const W = el.offsetWidth, H = el.offsetHeight, R = OPENING;
+    const s = 1 + t * (S - 1);
+    const ox = (R[0] + R[2]/2 - .5) * W, oy = (R[1] + R[3]/2 - .5) * H;
+    const lc = el.offsetTop - el.parentElement.clientHeight / 2;
+    el.style.transform = `translate(-50%, calc(-50% + ${bob.toFixed(2)}px)) scale(${s.toFixed(4)}) translate(${(-ox*t).toFixed(1)}px, ${(-(oy + lc / S)*t).toFixed(1)}px)`;
+  }
+
+  /* ---------- campus tour video ---------- */
+  const tour = $('tour'), tcap = $('tcap'), tcapT = $('tcapT'), tcapN = $('tcapN'), tload = $('tload');
+  const STOPS = [[1.15, 'প্রবেশপথ'], [4.5, 'খিলানের বারান্দা'], [9.5, 'খেলার মাঠ'], [14.5, 'একাডেমিক ভবন'], [19.6, 'মূল ভবন']];
+  const saveData = navigator.connection && navigator.connection.saveData;
+  let tourOn = !saveData && !reduced, tourReady = false, capIdx = -1;
+  if (!tourOn) track.classList.add('short');
+  function loadTour(){
+    if (!tourOn || tour.src) return;
+    tour.src = innerWidth <= 760 ? '/video/tour-m.mp4' : '/video/tour.mp4';
+    tour.preload = 'auto'; tour.load();
+    tour.addEventListener('loadeddata', () => { tourReady = true; tour.currentTime = .65; }, { once: true });
+    tour.addEventListener('error', () => { tourOn = false; track.classList.add('short'); }, { once: true });
+  }
+  // load the video quietly while people look at the gate
+  const tl = setTimeout(loadTour, 900); offs.push(() => clearTimeout(tl));
+  function setCaption(i){
+    if (i === capIdx) return; capIdx = i;
+    const t = STOPS[i][1];
+    tcapN.textContent = bn(String(i + 1).padStart(2, '0')) + ' / ' + bn(String(STOPS.length).padStart(2, '0'));
+    const old = tcapT.firstElementChild, nu = document.createElement('span'); nu.textContent = t;
+    if (old && !reduced){
+      old.animate([{ transform: 'none' }, { transform: 'translateY(-110%)' }], { duration: 300, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = () => old.remove();
+      nu.style.position = 'absolute'; nu.style.left = '0';
+      tcapT.style.position = 'relative'; tcapT.append(nu);
+      nu.animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 700, delay: 180, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }).onfinish = () => { nu.style.position = ''; };
+    } else { tcapT.innerHTML = ''; tcapT.append(nu); }
+  }
+
+  function render(p){
+    // ---- timeline (p = 0…1 over the hero) ----
+    // gate part (first 42% of the scroll, or all of it without the video):
+    //   gate swings open → walk up to the arch → everything goes soft → brick-coloured light
+    // tour part: the campus walk-through video plays with the scroll, captions float in, then fade into the page
+    const G = tourOn ? .42 : 1;
+    const q = clamp(p / G);
+    const open = ease(seg(q, .03, .40));
+
+    leafL.style.transform = `rotateY(${-open*108}deg)`;
+    leafR.style.transform = `rotateY(${open*108}deg)`;
+    leafL.style.filter = leafR.style.filter = `brightness(${1 - open*.4})`;
+
+    const t = ease(seg(q, .20, .78));
+    const portrait = innerWidth <= innerHeight;
+    const bob = Math.sin(q * 80) * 3 * seg(q, .25, .85);
+    push(near, t, portrait ? 1.9 : 2.1, bob * 1.4);
+    // once we are through the gate everything slowly goes out of focus
+    const blur = Math.pow(seg(q, .66, .95), 1.6);   // only once we are really inside the arch
+    near.style.filter = t > .01 ? `brightness(${(1 - .5 * t).toFixed(3)}) saturate(${(1 - .25 * t).toFixed(3)}) blur(${(blur * 18).toFixed(1)}px)` : '';
+    push(far, t, portrait ? 1.9 : 2.1, bob * 1.4);   // same move as the arch, so nothing behind the arch edge is ever uncovered
+    far.style.filter = blur > .005 ? `blur(${(blur * 12).toFixed(1)}px)` : '';
+    let g = seg(q, .72, .96);
+    let fade;
+
+    if (tourOn){
+      // the video comes out of the light
+      const vin = tourReady ? seg(p, .37, .43) : 0;
+      g = g * (1 - .92 * vin);
+      tour.style.opacity = vin.toFixed(3);
+      tour.style.filter = vin < 1 ? `brightness(${(1 + .7 * (1 - vin)).toFixed(3)}) blur(${(10 * (1 - vin)).toFixed(1)}px)` : '';
+      if (tourReady && tour.duration){
+        // the video opens just inside the 3D school gate (0.65 s), looking down the walkway,
+        // "প্রবেশপথ" appears half a second later, then the rest of the walk follows the scroll
+        const T0 = .65, T1 = 1.35, end = tour.duration - .06;
+        const want = p < .52 ? T0 + (T1 - T0) * seg(p, .43, .52) : T1 + (end - T1) * seg(p, .52, .93);
+        if (!tour.seeking && Math.abs(tour.currentTime - want) > .03) tour.currentTime = want;
+        let i = 0; STOPS.forEach((st, k) => { if (want >= st[0]) i = k; }); setCaption(i);
+        tcap.style.opacity = (clamp((want - STOPS[0][0]) / .25) * (1 - seg(p, .9, .94))).toFixed(3);
+      } else tcap.style.opacity = 0;
+      tload.style.opacity = (!tourReady && p > .38 && p < .93) ? 1 : 0;
+      if (p > .3) loadTour();
+      fade = seg(p, .93, .985);
+    } else {
+      fade = seg(q, .82, .95);
+    }
+    glow.style.opacity = g.toFixed(3);
+    glow.style.transform = `translate(-50%,-50%) scale(${(.4 + 1.4 * seg(q, .55, .88)).toFixed(3)})`;
+
+    vignette.style.opacity = (1 - fade).toFixed(3);
+    whiteout.style.opacity = fade.toFixed(3);
+    hint.style.opacity = p < .03 ? 1 : 0;
+    skipBtn.style.opacity = p > .9 ? 0 : 1; skipBtn.style.pointerEvents = p > .9 ? 'none' : '';
+
+    // menu + content come in one by one after the walk-through
+    const showNav = (tourOn ? p > .96 : p > .92) || track.getBoundingClientRect().bottom < innerHeight;
+    setNav(showNav);
+
+    return open;
+  }
+  const skipBtn = $('skip');
+  skipBtn.addEventListener('click', () => { document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); });
+
+
+  function setNav(on){ if (!nav) return; nav.classList.toggle('hidden-top', !on); if (on) nav.classList.remove('wait'); }
+  // arriving from another page (index.html#welcome): skip the intro overlay
+  if (location.hash === '#welcome'){ intro.classList.add('hide'); }
+  $('soundToggle').hidden = false;
+
+  function frame(){
+    if (dead) return;
+    target = progress();
+    current += (target - current) * 0.12;           // smooth inertia
+    if (Math.abs(target-current) < .0002) current = target;
+    const open = render(current);
+
+    const speed = Math.abs(open - lastOpen) * 60;   // per-frame gate velocity
+    Sound.update(speed, open, open - lastOpen);
+    if (!clicked && open > .01){ clicked = true; }
+    if (open < .005) clicked = false;
+    if (!slammed && open > .985){ slammed = true; }
+    if (open < .9) slammed = false;
+    lastOpen = open;
+    requestAnimationFrame(frame);
+  }
+
+  if (reduced){ render(1); setNav(true); }
+  else requestAnimationFrame(frame);
+
+
+  return () => { dead = true; offs.forEach(f => f()); Sound.on = false; if (Sound.el) Sound.el.pause(); try { tour.pause(); tour.removeAttribute('src'); tour.load(); } catch (e) { /* ignore */ } };
+  }, []);
+}
+
+const EXPLORE = [['/alumni', 'অ্যালামনাই', 'পরিষদের পরিচিতি, উদ্দেশ্য ও কমিটি', '50% 25%'], ['/gallery', 'স্মৃতির সুড়ঙ্গ', '৩D গ্যালারিতে ব্যাচ ধরে সময়ের পেছনে হাঁটুন', '45% 62%'],
+  ['/directory', 'ডিরেক্টরি', 'নাম, ব্যাচ বা পেশা দিয়ে বন্ধু খুঁজুন', '15% 50%'], ['/events', 'ইভেন্ট', 'পুনর্মিলনী ও আসন্ন অনুষ্ঠান', '80% 55%'],
+  ['/notice', 'নোটিশ', 'সর্বশেষ ঘোষণা ও বিজ্ঞপ্তি', '60% 80%'], ['/register', 'নিবন্ধন', 'পরিবারের অংশ হোন', '90% 20%']];
+const money = n => '৳ ' + bn(Number(n || 0).toLocaleString('en-IN'));
+
+function Ribbons() {
+  const r1 = useRef(), r2 = useRef();
+  const rib = (start, dir) => { const out = []; for (let k = 0; k < 2; k++) for (let y = start; dir > 0 ? y <= THIS_YEAR : y >= FIRST_YEAR; y += dir * 3) out.push(<Fragment key={k + '-' + y}><span className={y % 9 === 0 ? 'fill' : ''}>{bn(y)}</span><span className="dot">•</span></Fragment>); return out; };
+  useEffect(() => {
+    let x = 0, ly = scrollY, v = 0, raf;
+    (function loop() {
+      const dy = scrollY - ly; ly = scrollY; v += (dy - v) * .1; x += .4 + Math.abs(v) * .35;
+      const a = r1.current, b = r2.current; if (!a) return;
+      const w1 = a.scrollWidth / 2, w2 = b.scrollWidth / 2;
+      a.style.transform = `translateX(${-(x % w1)}px)`; b.style.transform = `translateX(${-w2 + (x % w2)}px)`; raf = requestAnimationFrame(loop);
+    })();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <div className="ribbons" aria-hidden="true"><div className="ribbon" ref={r1}>{rib(FIRST_YEAR, 1)}</div><div className="ribbon" ref={r2}>{rib(THIS_YEAR, -1)}</div></div>;
+}
+
+function Explore() {
+  const peek = useRef();
+  useEffect(() => {
+    let px = 0, py = 0, tx = 0, ty = 0, raf;
+    const mv = e => { tx = e.clientX + 170; ty = e.clientY; };
+    addEventListener('pointermove', mv, { passive: true });
+    (function follow() { px += (tx - px) * .15; py += (ty - py) * .15; if (peek.current) { peek.current.style.left = px + 'px'; peek.current.style.top = py + 'px'; } raf = requestAnimationFrame(follow); })();
+    return () => { removeEventListener('pointermove', mv); cancelAnimationFrame(raf); };
+  }, []);
+  return <>
+    <ul className="explore">{EXPLORE.map(([to, h, p, pos]) => (
+      <li key={to}><TLink to={to} onPointerEnter={() => { peek.current.style.backgroundPosition = pos; peek.current.classList.add('on'); }} onPointerLeave={() => peek.current.classList.remove('on')}>
+        <span className="txt"><h3>{h}</h3><p>{p}</p></span><span className="arrow">→</span></TLink></li>))}</ul>
+    <div className="peek" ref={peek} aria-hidden="true"></div>
+  </>;
+}
+
+function Teaser({ ev }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const s = ev ? Math.max(0, Math.floor((new Date(ev.date) - now) / 1000)) : 0;
+  const v = [['দিন', Math.floor(s / 86400)], ['ঘণ্টা', Math.floor(s % 86400 / 3600)], ['মিনিট', Math.floor(s % 3600 / 60)], ['সেকেন্ড', s % 60]];
+  return (
+    <Reveal variant="zoom" className="teaser">
+      <div className="eyebrow">পরবর্তী ইভেন্ট</div>
+      {ev ? <>
+        <h3>{ev.title}</h3><p style={{ color: 'var(--on-night-muted)' }}>{ev.place}</p>
+        <div className="cdrow">{v.map(([l, n]) => <div key={l}><b>{bn(String(n).padStart(2, '0'))}</b><small>{l}</small></div>)}</div></>
+        : <><h3>শীঘ্রই জানানো হবে</h3><p style={{ color: 'var(--on-night-muted)' }}>নতুন ইভেন্টের তারিখ ঠিক হলে এখানে দেখা যাবে।</p></>}
+      <TLink className="btn light" to="/events">সব ইভেন্ট →</TLink>
+    </Reveal>
+  );
+}
+
+export default function Home() {
+  useHero();
+  const { items: notices } = useContent('notice'), { items: events } = useContent('event'), { settings } = useSettings();
+  const [members, setMembers] = useState(0);
+  useEffect(() => { publicProfiles().then(l => setMembers(l.length)).catch(() => {}); }, []);
+  const latest = useMemo(() => [...notices].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3), [notices]);
+  const upcoming = useMemo(() => events.filter(e => new Date(e.date).getTime() >= Date.now()).sort((a, b) => new Date(a.date) - new Date(b.date)), [events]);
+  const fund = settings.fund || {}, goal = Number(fund.goal) || 0, raised = Number(fund.raised) || 0;
+
+  // mosaic tiles wipe in one after another, photos drift with the scroll; fund bar fills when seen
+  const mosaic = useRef(), [gw, setGw] = useState(0);
+  useEffect(() => {
+    const tiles = [...mosaic.current.querySelectorAll('.tile')];
+    const o = new IntersectionObserver((es, ob) => es.forEach(e => { if (!e.isIntersecting) return; ob.disconnect(); tiles.forEach((t, i) => { t.style.transitionDelay = (i * .12) + 's'; t.classList.add('in'); }); }), { threshold: .15 });
+    o.observe(mosaic.current);
+    const give = document.getElementById('give'), gimg = give.querySelector('img');
+    const f = () => {
+      tiles.forEach(t => { const r = t.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; t.firstElementChild.style.translate = `0 ${((r.top + r.height / 2 - innerHeight / 2) * -.06).toFixed(1)}px`; });
+      const r = give.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) gimg.style.transform = `translateY(${((r.top + r.height / 2 - innerHeight / 2) * -.12).toFixed(1)}px)`;
+    };
+    addEventListener('scroll', f, { passive: true });
+    const o2 = new IntersectionObserver((es, ob) => es.forEach(e => { if (e.isIntersecting) { setGw(100); ob.disconnect(); } }), { threshold: .4 });
+    o2.observe(give);
+    return () => { o.disconnect(); o2.disconnect(); removeEventListener('scroll', f); };
+  }, []);
+
+  return (
+    <Page name="home" title="" noTuck>
+      <div className="intro" id="intro">
+        <div className="intro-card">
+          <h1>ময়মনসিংহ জিলা স্কুল</h1>
+          <p>স্থাপিত ১৮৫৩ · ঐতিহ্যের দরজায় স্বাগতম</p>
+          <button className="btn" id="enterSound">🔊 প্রবেশ করুন</button>
+          <button className="link-btn" id="enterMute">সাউন্ড ছাড়া দেখুন</button>
+        </div>
+      </div>
+      <button className="sound-toggle" id="soundToggle" aria-label="সাউন্ড চালু/বন্ধ" hidden>🔊</button>
+
+      <div className="gate-track" id="home">
+        <div className="gate-sticky">
+          <div className="gate-bgblur"></div>
+          <div className="scene" id="far"><img className="plate" src="/art/far-full.jpg" alt="" /></div>
+          <div className="scene" id="near">
+            <img className="plate" src="/art/near.webp" alt="ময়মনসিংহ জিলা স্কুলের প্রধান ফটক" />
+            <div className="leaves">
+              <div className="leaf l" id="leafL"><img src="/art/leaf-l.webp" alt="" /></div>
+              <div className="leaf r" id="leafR"><img src="/art/leaf-r.webp" alt="" /></div>
+            </div>
+          </div>
+          <div className="vignette" id="vignette"></div>
+          <div className="glow" id="glow"></div>
+          <video className="tour" id="tour" muted playsInline preload="none" poster="/video/tour-poster.jpg" aria-hidden="true"></video>
+          <div className="tcap" id="tcap"><small>ক্যাম্পাস ভ্রমণ</small><span className="tt" id="tcapT"><span>প্রবেশপথ</span></span><span className="tn" id="tcapN">০১ / ০৫</span></div>
+          <div className="tload" id="tload">ভেতরে যাচ্ছি…</div>
+          <div className="whiteout" id="whiteout"></div>
+          <button className="skip" id="skip">সরাসরি প্রবেশ করুন ↓</button>
+          <div className="hint" id="hint"><div className="mouse"></div>স্ক্রল করুন — গেট খুলবে</div>
+        </div>
+      </div>
+
+      <main>
+        <section className="wrap welcome sec" id="welcome">
+          <Reveal className="eyebrow">প্রাক্তন শিক্ষার্থী পরিষদ</Reveal>
+          <h2 className="split-wrap"><Split as="span">আবার ফিরে এসো</Split> <span className="accent"><Split as="span">তোমার স্কুলে</Split></span></h2>
+          <Reveal as="p" className="lead">ময়মনসিংহ জিলা স্কুলের প্রাক্তন শিক্ষার্থীদের মিলনমেলা। পুরনো বন্ধুদের খুঁজে নাও, ব্যাচের স্মৃতি দেখো, আর পুনর্মিলনীতে যোগ দাও।</Reveal>
+          <Reveal className="cta-row">
+            <span className="magnet"><Magnet as={TLink} className="btn" to="/register" pad={60} strength={4}>নিবন্ধন করুন</Magnet></span>
+            <span className="magnet"><Magnet as={TLink} className="btn ghost" to="/gallery" pad={60} strength={4}>স্মৃতির সুড়ঙ্গে চলুন</Magnet></span>
+          </Reveal>
+          <div className="stats">
+            <Reveal className="stat"><b><CountUp to={1853} /></b><span>প্রতিষ্ঠাকাল</span></Reveal>
+            <Reveal className="stat"><b><CountUp to={THIS_YEAR - 1853} /></b><span>বছরের ঐতিহ্য</span></Reveal>
+            <Reveal className="stat"><b><CountUp to={THIS_YEAR - FIRST_YEAR + 1} /></b><span>ব্যাচ গ্যালারিতে</span></Reveal>
+            <Reveal className="stat"><b>আপনি?</b><span>পরবর্তী সদস্য</span></Reveal>
+          </div>
+        </section>
+
+        <Ribbons />
+
+        <section className="wrap sec">
+          <Reveal className="eyebrow">ঘুরে দেখুন</Reveal><Split className="title">কোথায় যেতে চান?</Split>
+          <Explore />
+        </section>
+
+        <section className="wrap sec" style={{ paddingTop: 0 }}>
+          <div className="duo">
+            <div>
+              <Reveal className="eyebrow">নোটিশ</Reveal><Split className="title">সর্বশেষ ঘোষণা</Split>
+              <div>{latest.length ? latest.map(n => { const d = dateParts(n.date); return (
+                <Reveal key={n.id} as={TLink} className="nitem" to={`/notice#${n.id}`}><time>{d.d}<small>{d.m}</small></time><div><h4>{n.title}</h4><p>{n.cat}</p></div></Reveal>); })
+                : <p style={{ color: 'var(--muted)' }}>এখনো কোনো নোটিশ দেওয়া হয়নি।</p>}</div>
+              <Reveal as="p" style={{ marginTop: 20 }}><TLink className="btn ghost" to="/notice">সব নোটিশ দেখুন →</TLink></Reveal>
+            </div>
+            <Teaser ev={upcoming[0]} />
+          </div>
+        </section>
+
+        <section className="campus" id="campus">
+          <div className="wrap">
+            <Reveal className="eyebrow">আজকের প্রাঙ্গণ</Reveal><Split className="title">চেনা পথ, চেনা দালান</Split>
+            <Reveal as="p" className="lead">যে প্রাঙ্গণে আমাদের শৈশব কেটেছে, আজও সে একই রকম আছে। লাল ইটের খিলান, বারান্দার পাশে ফুলের টব, আর মাঠে নতুন প্রজন্মের ফুটবল।</Reveal>
+            <div className="mosaic" ref={mosaic}>
+              <figure className="tile t1"><img src="/art/campus-1.webp" alt="ময়মনসিংহ জিলা স্কুলের মূল ভবন" loading="lazy" /><figcaption>মূল ভবন<small>খিলান দেওয়া লাল ইটের দালান</small></figcaption></figure>
+              <figure className="tile t2"><img src="/art/campus-2.webp" alt="খিলানের ভেতর দিয়ে স্কুলের পথ" loading="lazy" style={{ objectPosition: '45% 50%' }} /><figcaption>খিলানের পথ<small>বারান্দা থেকে মাঠের দিকে</small></figcaption></figure>
+              <figure className="tile t3"><img src="/art/campus-3.webp" alt="ক্লাস ভবনের বারান্দা" loading="lazy" /><figcaption>ক্লাসের বারান্দা</figcaption></figure>
+              <figure className="tile t4"><img src="/art/campus-5.webp" alt="মাঠে শিক্ষার্থীদের ফুটবল খেলা" loading="lazy" style={{ objectPosition: '60% 50%' }} /><figcaption>খেলার মাঠ</figcaption></figure>
+              <figure className="tile t5"><img src="/art/campus-4.webp" alt="মাঠ থেকে মূল ভবন" loading="lazy" /><figcaption>মাঠ থেকে দেখা</figcaption></figure>
+            </div>
+            <div className="cstats">
+              <Reveal className="cstat"><b><CountUp to={THIS_YEAR - 1853} /></b><span>বছরের পথচলা</span></Reveal>
+              <Reveal className="cstat"><b><CountUp to={THIS_YEAR - FIRST_YEAR + 1} /></b><span>ব্যাচ গ্যালারিতে</span></Reveal>
+              <Reveal className="cstat"><b><CountUp to={members} key={members} /></b><span>প্রকাশিত প্রোফাইল</span></Reveal>
+              <Reveal className="cstat"><b><CountUp to={upcoming.length} key={upcoming.length} /></b><span>আসন্ন ইভেন্ট</span></Reveal>
+            </div>
+            <p className="credit">ছবি: Himel Photography</p>
+          </div>
+        </section>
+
+        <section className="wrap sec">
+          <Reveal variant="zoom" className="give" id="give">
+            <img src="/art/campus-5.webp" alt="" loading="lazy" style={{ objectPosition: '70% 50%' }} />
+            <div className="in">
+              <div className="eyebrow">মেধাবৃত্তি তহবিল</div>
+              <h2>মাঠের এই ছেলেগুলোর পাশে দাঁড়ান</h2>
+              <p>একদিন আমরাও এই মাঠে খেলেছি। আজ প্রাক্তনদের অবদানে আর্থিক প্রয়োজনে থাকা মেধাবী শিক্ষার্থীরা পড়াশোনা চালিয়ে যেতে পারে।</p>
+              {goal > 0 && <><div className="bar"><i style={{ width: gw ? (Math.min(100, raised / goal * 100)) + '%' : 0 }}></i></div>
+                <div className="nums">{money(raised)} সংগৃহীত · লক্ষ্য {money(goal)}</div></>}
+              <div className="row"><TLink className="btn light" to="/scholarship">অবদান রাখুন →</TLink><TLink className="btn ghost" style={{ color: '#fff', boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.7)' }} to="/scholarship">বিস্তারিত দেখুন</TLink></div>
+            </div>
+          </Reveal>
+        </section>
+      </main>
+    </Page>
+  );
+}

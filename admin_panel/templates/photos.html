@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}গ্যালারির ছবি{% endblock %}
+{% block body %}<h1>গ্যালারির ছবি</h1>
+<div class="tabs">{% for k, l in [('pending','অপেক্ষায়'),('approved','অনুমোদিত'),('all','সব')] %}<a class="{{ 'on' if status == k }}" href="{{ url_for('admin.photos', status=k) }}">{{ l }}</a>{% endfor %}</div>
+{% if rows %}<div class="thumbs">{% for p in rows %}<div class="thumb"><a href="{{ p.url }}" target="_blank" rel="noopener"><img src="{{ p.url }}" alt="" loading="lazy"></a>
+<div><b>ব্যাচ {{ p.batch }}</b> · {{ p.category }}<br>{{ p.name }}{% if p.caption %}<br><span class="muted">{{ p.caption }}</span>{% endif %}
+<div class="row" style="margin-top:8px">
+{% if p.status == 'pending' %}<form method="post" action="{{ url_for('admin.photo_action', pid=p.id, action='approve') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ status }}"><button class="btn ok small">অনুমোদন</button></form>{% else %}<span class="tag approved">অনুমোদিত</span>{% endif %}
+<form method="post" action="{{ url_for('admin.photo_action', pid=p.id, action='delete') }}" data-confirm="ছবিটি মুছে ফেলবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ status }}"><button class="btn danger small">মুছুন</button></form></div></div></div>{% endfor %}</div>
+{% else %}<p class="muted">কোনো ছবি নেই।</p>{% endif %}
+<h2>সরাসরি ছবি যোগ করুন</h2>
+<div class="card"><form method="post" action="{{ url_for('admin.photo_add') }}" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="two"><div><label>ছবি দিয়েছেন (নাম)</label><input type="text" name="name" required maxlength="80"></div><div><label>ব্যাচ</label><input type="number" name="batch" required min="1940" max="2100"></div>
+<div><label>ক্যাটাগরি</label><select name="category">{% for c in cats %}<option>{{ c }}</option>{% endfor %}</select></div><div><label>ছবি (JPG/PNG/WEBP, ৪ MB পর্যন্ত)</label><input type="file" name="file" accept="image/jpeg,image/png,image/webp" required></div></div>
+<label>বিবরণ (ঐচ্ছিক)</label><input type="text" name="caption" maxlength="200"><p><button class="btn">যোগ করুন (সরাসরি অনুমোদিত)</button></p></form></div>{% endblock %}

@@ -1,0 +1,26 @@
+.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:-34px 0 30px;position:relative;z-index:2;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px;box-shadow:0 20px 40px rgba(60,20,15,.08)}
+  @media (max-width:700px){.tools{border-radius:24px}}
+  .tools .search input{border:0;background:transparent}
+  .tools .search input:focus{box-shadow:none}
+  .count{color:var(--muted);font-size:14px;margin:0 0 16px}
+  .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+  @media (max-width:560px){.people{grid-template-columns:1fr 1fr;gap:10px}}
+  .person{position:relative;display:block;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden;
+    transition:transform .25s ease-out, box-shadow .3s, opacity .4s;--mx:50%;--my:50%;transform-style:preserve-3d}
+  .person .pic{aspect-ratio:4/4.4;background:linear-gradient(180deg,var(--blush),#e8c3b5);position:relative;overflow:hidden}
+  .person .pic img{position:absolute;left:50%;bottom:0;width:78%;transform:translateX(-50%);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+  .person .pic::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.45), transparent 40%);opacity:0;transition:opacity .3s}
+  .person:hover .pic::after{opacity:1}
+  .person:hover .pic img{transform:translateX(-50%) scale(1.08)}
+  .person .yr{position:absolute;left:12px;top:12px;background:var(--brick);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px}
+  .person .info{padding:14px 16px 16px}
+  .person h3{font-size:18px}
+  .person .meta{color:var(--muted);font-size:14px}
+  .person .go{position:absolute;left:0;right:0;bottom:0;background:var(--brick);color:#fff;text-align:center;padding:12px;font-weight:600;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .person:hover .go,.person:focus-visible .go{transform:none}
+  .person:hover{box-shadow:0 24px 50px rgba(90,40,30,.18)}
+  .person.hide{display:none}
+  .person.pop{animation:pop .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes pop{from{opacity:0;transform:translateY(20px) scale(.95)}}
+  @media (max-width:560px){.person h3{font-size:15px}.person .meta{font-size:12px}}
+  .empty{display:none;text-align:center;color:var(--muted);padding:40px}

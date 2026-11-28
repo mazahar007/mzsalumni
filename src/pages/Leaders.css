@@ -1,0 +1,12 @@
+.terms{display:grid;gap:18px}
+  .term{display:grid;grid-template-columns:200px 1fr 1fr;gap:18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:26px;padding:20px 24px;transition:transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .3s}
+  .term:hover{transform:translateY(-4px);box-shadow:0 22px 44px rgba(90,40,30,.12)}
+  .term .t{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(24px,2.6vw,32px);color:var(--brick);line-height:1.2}
+  .term .t small{display:block;font-family:var(--display);font-size:13px;color:var(--muted)}
+  .who{display:flex;gap:14px;align-items:center}
+  .who img{width:64px;height:64px;border-radius:50%;background:var(--blush);transition:transform .4s}
+  .term:hover .who img{transform:scale(1.08)}
+  .who b{display:block} .who span{color:var(--muted);font-size:14px}
+  .term.now{background:var(--night);color:var(--on-night);border-color:transparent}
+  .term.now .t{color:var(--brick-light)} .term.now .who span,.term.now .t small{color:var(--on-night-muted)}
+  @media (max-width:760px){.term{grid-template-columns:1fr}}

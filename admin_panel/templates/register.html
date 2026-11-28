@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}এডমিন আবেদন{% endblock %}
+{% block auth %}<div class="card"><h1>এডমিন হওয়ার আবেদন</h1><p class="muted">আবেদনের পর সুপার এডমিন অনুমোদন দিলে আপনি লগইন করতে পারবেন।</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<label>আপনার নাম</label><input type="text" name="name" required maxlength="80">
+<label>ইমেইল</label><input type="email" name="email" required autocomplete="username">
+<label>পাসওয়ার্ড <span class="muted">(অন্তত ১০ অক্ষর, অক্ষর + সংখ্যা)</span></label><input type="password" name="password" required autocomplete="new-password">
+<label>আবার পাসওয়ার্ড</label><input type="password" name="password2" required autocomplete="new-password">
+<p><button class="btn">আবেদন করুন</button></p></form>
+<p class="small"><a href="{{ url_for('admin.login') }}">← লগইনে ফিরুন</a></p></div>{% endblock %}

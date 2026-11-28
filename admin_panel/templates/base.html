@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}অ্যাডমিন{% endblock %} · জিলা স্কুল অ্যালামনাই</title>
+<style>{{ css|safe }}</style></head><body>
+{% if staff %}
+<div class="shell">
+<aside class="side">
+  <a class="brand" href="{{ url_for('admin.index') }}"><i>১৮৫৩</i>অ্যাডমিন প্যানেল</a>
+  <nav>
+    {% macro item(key, href, label, n=0) %}<a href="{{ href }}" class="{{ 'on' if nav == key }}">{{ label }}{% if n %}<span class="badge">{{ n }}</span>{% endif %}</a>{% endmacro %}
+    {{ item('home', url_for('admin.index'), 'ড্যাশবোর্ড') }}
+    <small>অনুমোদন</small>
+    {{ item('profiles', url_for('admin.profiles'), 'সদস্য প্রোফাইল') }}
+    {{ item('photos', url_for('admin.photos'), 'গ্যালারির ছবি') }}
+    {{ item('members', url_for('admin.members'), 'সদস্য অ্যাকাউন্ট') }}
+    {{ item('messages', url_for('admin.messages'), 'বার্তা ও আবেদন') }}
+    <small>প্রকাশ করুন</small>
+    {% for key, k in KINDS.items() %}{{ item(key, url_for('admin.content_list', kind=key), k.plural) }}{% endfor %}
+    {% if staff.role == 'super_admin' %}
+    <small>সুপার এডমিন</small>
+    {{ item('staff', url_for('admin.staff_list'), 'এডমিন তালিকা') }}
+    {{ item('settings', url_for('admin.settings'), 'সেটিংস') }}
+    {{ item('audit', url_for('admin.audit'), 'কাজের লগ') }}
+    {% endif %}
+  </nav>
+  <div class="me"><b>{{ staff.name }}</b><br><span class="small">{{ 'সুপার এডমিন' if staff.role == 'super_admin' else 'এডমিন' }}</span><br>
+    <a href="{{ url_for('admin.account') }}" style="color:#f0d9cf">পাসওয়ার্ড বদলান</a>
+    <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost small">লগআউট</button></form></div>
+</aside>
+<main>
+{% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+{% block body %}{% endblock %}
+</main></div>
+{% else %}
+<div class="auth">
+{% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+{% block auth %}{% endblock %}
+</div>
+{% endif %}
+<script nonce="{{ nonce }}">
+document.addEventListener('submit', function (e) {
+  var m = e.target.getAttribute('data-confirm');
+  if (m && !confirm(m)) e.preventDefault();
+});
+</script>
+</body></html>

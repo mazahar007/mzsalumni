@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}<h1>{{ code }} · {{ title }}</h1><p>{{ text }}</p><p><a class="btn ghost" href="{{ url_for('admin.index') }}">ড্যাশবোর্ডে ফিরুন</a></p>{% endblock %}
+{% block auth %}<div class="card"><h1>{{ code }} · {{ title }}</h1><p>{{ text }}</p><p><a class="btn ghost" href="{{ url_for('admin.login') }}">লগইন পাতায় যান</a></p></div>{% endblock %}
