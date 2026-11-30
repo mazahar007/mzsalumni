@@ -7,9 +7,9 @@ export const FIRST_YEAR = 1951;
 
 // membership plans: the fee numbers can be changed in the admin panel → সেটিংস
 export const MEMBERSHIP_PLANS = [
-  { key: 'general', name: 'সাধারণ সদস্য', fee: '৫০০', per: 'প্রতি বছর', perks: ['ডিরেক্টরিতে প্রোফাইল', 'ইভেন্টের আমন্ত্রণ', 'ভোটাধিকার'] },
-  { key: 'life', name: 'আজীবন সদস্য', fee: '১০,০০০', per: 'একবার', featured: true, perks: ['সাধারণ সদস্যের সব সুবিধা', 'আজীবন সদস্যপদ সনদ', 'বার্ষিক সভায় বিশেষ আসন', 'মেধাবৃত্তি তহবিলে অবদান'] },
-  { key: 'donor', name: 'দাতা সদস্য', fee: '৫০,০০০+', per: 'একবার', perks: ['আজীবন সদস্যের সব সুবিধা', 'নিজের নামে বৃত্তি চালুর সুযোগ', 'বার্ষিক প্রতিবেদনে কৃতজ্ঞতা'] }
+  { key: 'general', name: 'সাধারণ সদস্য', fee: '০', per: 'প্রতি বছর', perks: ['ডিরেক্টরিতে প্রোফাইল', 'ইভেন্টের আমন্ত্রণ', 'ভোটাধিকার'] },
+  { key: 'life', name: 'আজীবন সদস্য', fee: '০', per: 'একবার', featured: true, perks: ['সাধারণ সদস্যের সব সুবিধা', 'আজীবন সদস্যপদ সনদ', 'বার্ষিক সভায় বিশেষ আসন', 'মেধাবৃত্তি তহবিলে অবদান'] },
+  { key: 'donor', name: 'দাতা সদস্য', fee: '০', per: 'একবার', perks: ['আজীবন সদস্যের সব সুবিধা', 'নিজের নামে বৃত্তি চালুর সুযোগ', 'বার্ষিক প্রতিবেদনে কৃতজ্ঞতা'] }
 ];
 
 // shown when the committee has not added any history yet (only the confirmed facts)

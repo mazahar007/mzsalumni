@@ -31,7 +31,7 @@ export default function Membership() {
     <Page name="membership" title="সদস্যপদ">
       <PageHero crumb="সদস্যপদ" title="অ্যালামনাই পরিবারে যোগ দিন">সদস্যপদের ধরন, ফি আর সুবিধা।</PageHero>
       <main>
-        <section className="wrap sec"><div className="plans">{MEMBERSHIP_PLANS.map(m => <Plan key={m.key} m={{ ...m, fee: fees[m.key] ? bn(fees[m.key]) : m.fee }} />)}</div></section>
+        <section className="wrap sec"><div className="plans">{MEMBERSHIP_PLANS.map(m => <Plan key={m.key} m={{ ...m, fee: fees[m.key] ? bn(fees[m.key]) : '০' }} />)}</div></section>
         <section className="wrap sec" style={{ paddingTop: 0 }}>
           <Reveal className="eyebrow">যেভাবে</Reveal><Split className="title">কীভাবে সদস্য হবেন</Split>
           <div className="steps">

@@ -8,8 +8,8 @@
 <label>ঠিকানা</label><textarea name="address" style="min-height:70px" maxlength="300">{{ v.contact.address }}</textarea>
 <h2>মেধাবৃত্তি তহবিল (টাকা)</h2>
 <div class="two"><div><label>লক্ষ্য</label><input type="number" name="goal" value="{{ v.fund.goal }}" min="0"></div><div><label>সংগৃহীত</label><input type="number" name="raised" value="{{ v.fund.raised }}" min="0"></div></div><div class="help">লক্ষ্য ০ হলে হোম ও মেধাবৃত্তি পাতায় তহবিলের বার দেখাবে না।</div>
-<h2>সদস্যপদের ফি (ফাঁকা রাখলে ডিফল্ট)</h2>
-<div class="two"><div><label>সাধারণ</label><input type="text" name="general" value="{{ v.membership.general }}" maxlength="20" placeholder="৫০০"></div><div><label>আজীবন</label><input type="text" name="life" value="{{ v.membership.life }}" maxlength="20" placeholder="১০,০০০"></div><div><label>দাতা</label><input type="text" name="donor" value="{{ v.membership.donor }}" maxlength="20" placeholder="৫০,০০০+"></div></div>
+<h2>সদস্যপদের ফি (ফাঁকা রাখলে ৳ ০ দেখাবে)</h2>
+<div class="two"><div><label>সাধারণ</label><input type="text" name="general" value="{{ v.membership.general }}" maxlength="20" placeholder="০"></div><div><label>আজীবন</label><input type="text" name="life" value="{{ v.membership.life }}" maxlength="20" placeholder="০"></div><div><label>দাতা</label><input type="text" name="donor" value="{{ v.membership.donor }}" maxlength="20" placeholder="০"></div></div>
 <p><button class="btn">সংরক্ষণ করুন</button></p></form></div>
 <h2>নমুনা তথ্য</h2><div class="card"><p class="muted">নতুন সাইটে খালি তালিকাগুলোয় কয়েকটা নমুনা বসাতে পারেন। সেগুলো <b>লুকানো</b> অবস্থায় যোগ হয় — সম্পাদনা করে নিজে প্রকাশ করবেন।</p>
 <form method="post" action="{{ url_for('admin.seed') }}" data-confirm="নমুনা তথ্য বসাবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost">নমুনা তথ্য বসান</button></form></div>{% endblock %}

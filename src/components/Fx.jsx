@@ -2,34 +2,36 @@ import { createElement, useEffect, useRef, useState } from 'react';
 import { bn, clamp, reduced, finePointer } from '../lib/util.js';
 import { TLink } from './Transition.jsx';
 
-// one shared observer: adds "in" the first time an element is visible
+// one shared observer: calls back the first time an element is visible.
+// (The "in" state lives in React, so re-rendering a revealed element never hides it again.)
 let io;
-const watch = (el, stagger) => {
+const cbs = new WeakMap();
+const watch = (el, onIn) => {
   if (!io) io = new IntersectionObserver(es => {
     let k = 0;
     es.forEach(e => {
       if (!e.isIntersecting) return;
       if (e.target.classList.contains('reveal') && e.target.dataset.stagger !== 'off') e.target.style.transitionDelay = (k++ * .1) + 's';
-      e.target.classList.add('in'); io.unobserve(e.target);
+      const f = cbs.get(e.target); f && f(); io.unobserve(e.target);
     });
   }, { threshold: .15, rootMargin: '0px 0px -5% 0px' });
-  io.observe(el);
+  cbs.set(el, onIn); io.observe(el);
 };
 
 /** fade/slide in on scroll. variant: '', 'from-l', 'from-r', 'zoom' */
 export function Reveal({ as = 'div', variant = '', className = '', children, ...rest }) {
-  const ref = useRef();
-  useEffect(() => { ref.current && watch(ref.current); }, []);
-  return createElement(as, { ref, className: `reveal ${variant} ${className}`.trim(), ...rest }, children);
+  const ref = useRef(), [seen, setSeen] = useState(false);
+  useEffect(() => { ref.current && watch(ref.current, () => setSeen(true)); }, []);
+  return createElement(as, { ref, className: `reveal ${variant} ${className}${seen ? ' in' : ''}`.replace(/\s+/g, ' ').trim(), ...rest }, children);
 }
 
 /** headline that reveals word by word; text-only children */
 export function Split({ as = 'h2', className = '', children, ...rest }) {
-  const ref = useRef();
-  useEffect(() => { ref.current && watch(ref.current); }, []);
+  const ref = useRef(), [seen, setSeen] = useState(false);
+  useEffect(() => { ref.current && watch(ref.current, () => setSeen(true)); }, []);
   const words = String(children).split(/(\s+)/).filter(Boolean);
   let i = 0;
-  return createElement(as, { ref, className: `split ${className}`.trim(), ...rest },
+  return createElement(as, { ref, className: `split ${className}${seen ? ' in' : ''}`.trim(), ...rest },
     words.map((w, k) => /^\s+$/.test(w) ? w : <span className="w" key={k}><span style={{ transitionDelay: (i++ * .07) + 's' }}>{w}</span></span>));
 }
 
