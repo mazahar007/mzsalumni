@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}সম্পাদনা{% endblock %}
+{% block body %}<p><a href="{{ url_for('admin.profile', pid=r.id) }}">← {{ name }}</a></p><h1>প্রোফাইল সম্পাদনা</h1>
+<p class="muted">খসড়া, জমা পড়া কপি ও প্রকাশিত কপি — সবগুলোতেই একসাথে বদলাবে। ছবি, ফোন, ইমেইল সদস্য নিজে বদলান।</p>
+<div class="card"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><div class="two">
+{% for key, label, mx in fields %}{% if key != 'bio' %}<div><label for="e-{{ key }}">{{ label }}</label><input id="e-{{ key }}" type="text" name="{{ key }}" value="{{ d.get(key, '') }}" maxlength="{{ mx }}"></div>{% endif %}{% endfor %}</div>
+<label for="e-bio">পরিচিতি</label><textarea id="e-bio" name="bio" maxlength="1200">{{ d.get('bio', '') }}</textarea>
+<p><button class="btn">সংরক্ষণ করুন</button></p></form></div>{% endblock %}

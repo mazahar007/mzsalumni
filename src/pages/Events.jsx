@@ -5,6 +5,7 @@ import { PageHero, Reveal, Split } from '../components/Fx.jsx';
 import { TLink, Empty } from '../components/Bits.jsx';
 import { useContent } from '../lib/content.js';
 import { bn, dateParts } from '../lib/util.js';
+import { sb } from '../lib/supabase.js';
 
 function Digit({ value }) {
   const [prev, setPrev] = useState(null), [cur, setCur] = useState(value), [go, setGo] = useState(false);
@@ -17,6 +18,30 @@ function Digit({ value }) {
   }, [value]);                                               // eslint-disable-line react-hooks/exhaustive-deps
   const tr = go ? 'translateY(-100%)' : undefined;
   return <div className="num">{prev !== null && <span style={{ transform: tr }}>{prev}</span>}<span style={{ transform: prev !== null ? (go ? 'translateY(-100%)' : 'none') : 'none', transition: prev !== null && !go ? 'none' : undefined }}>{cur}</span></div>;
+}
+
+function Register({ ev }) {
+  const [open, setOpen] = useState(false), [f, setF] = useState({ name: '', batch: '', phone: '', guests: 0 }), [st, setSt] = useState('');
+  const set = k => e => setF({ ...f, [k]: e.target.value });
+  const send = async e => {
+    e.preventDefault(); e.stopPropagation(); setSt('busy');
+    const { error } = await sb.from('event_registrations').insert({ event_id: ev.id, name: f.name.trim(), batch: f.batch.trim(), phone: f.phone.trim(), guests: Math.max(0, Math.min(10, +f.guests || 0)) });
+    setSt(!error ? 'ok' : /duplicate|23505|unique/i.test(error.message) ? 'dup' : 'err');
+  };
+  if (st === 'ok') return <p style={{ color: 'var(--brick)', fontWeight: 600, margin: '10px 0 0' }}>✓ নিবন্ধন হয়েছে। আসার অপেক্ষায় থাকলাম!</p>;
+  if (!open) return <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => setOpen(true)}>অংশগ্রহণের নিবন্ধন →</button>;
+  const inp = { font: 'inherit', padding: '9px 12px', border: '1.5px solid var(--line)', borderRadius: 12, minWidth: 0 };
+  return (
+    <form onSubmit={send} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+      <input style={inp} required placeholder="নাম" value={f.name} onChange={set('name')} maxLength={80} />
+      <input style={{ ...inp, width: 90 }} placeholder="ব্যাচ" value={f.batch} onChange={set('batch')} maxLength={20} />
+      <input style={inp} required type="tel" placeholder="মোবাইল" value={f.phone} onChange={set('phone')} minLength={5} maxLength={30} />
+      <input style={{ ...inp, width: 110 }} type="number" min="0" max="10" placeholder="অতিথি" value={f.guests} onChange={set('guests')} />
+      <button className="btn" disabled={st === 'busy'}>নিবন্ধন করুন</button>
+      {st === 'dup' && <span style={{ color: 'var(--brick)' }}>এই নম্বরে আগেই নিবন্ধন হয়েছে।</span>}
+      {st === 'err' && <span style={{ color: 'var(--brick)' }}>নিবন্ধন হয়নি, পরে আবার চেষ্টা করুন।</span>}
+    </form>
+  );
 }
 
 function Countdown({ at }) {
@@ -56,7 +81,7 @@ export default function Events() {
         <section className="wrap sec">
           <Reveal className="eyebrow">আসন্ন</Reveal><Split className="title">আসন্ন ইভেন্ট</Split>
           {up.length ? <div className="events" style={{ marginTop: 26 }}>{up.map(e => { const d = dateParts(e.date); return (
-            <Reveal as="article" className="event" key={e.id}><time>{d.d}<small>{d.m}</small></time><div><h3>{e.title}</h3><p>{e.place}</p></div><span className="go">→</span></Reveal>); })}</div> : <Empty>এখন কোনো আসন্ন ইভেন্ট নেই।</Empty>}
+            <Reveal as="article" className="event" key={e.id}><time>{d.d}<small>{d.m}</small></time><div><h3>{e.title}</h3><p>{e.place}</p><Register ev={e} /></div><span className="go">→</span></Reveal>); })}</div> : <Empty>এখন কোনো আসন্ন ইভেন্ট নেই।</Empty>}
         </section>
         {past.length > 0 && <section className="sec" style={{ paddingTop: 0 }}>
           <div className="wrap"><Reveal className="eyebrow">বিগত</Reveal><Split className="title">বিগত ইভেন্ট</Split><Reveal as="p" className="lead" style={{ marginBottom: 22 }}>পাশে টেনে দেখুন।</Reveal></div>

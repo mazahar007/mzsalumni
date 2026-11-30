@@ -263,6 +263,48 @@ grant all on all sequences in schema public to service_role;
 --  but the admin panel no longer needs them: it approves with the service_role key.)
 
 -- =====================================================================
+--  PART 3 — event registrations and member <-> committee chat
+-- =====================================================================
+create table if not exists public.event_registrations (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.site_content (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  batch text not null default '' check (char_length(batch) <= 20),
+  phone text not null check (char_length(phone) between 5 and 30),
+  guests int not null default 0 check (guests between 0 and 10),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists event_reg_once on public.event_registrations (event_id, phone);
+alter table public.event_registrations enable row level security;
+drop policy if exists "event reg: anyone may register" on public.event_registrations;
+create policy "event reg: anyone may register" on public.event_registrations for insert to anon, authenticated with check (true);
+revoke all on public.event_registrations from anon, authenticated;
+grant insert (event_id, name, batch, phone, guests) on public.event_registrations to anon, authenticated;
+
+-- one conversation per member; the committee answers from the admin panel
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references auth.users (id) on delete cascade,
+  sender text not null check (sender in ('member', 'staff')),
+  staff_name text,
+  body text not null check (char_length(body) between 1 and 2000),
+  seen boolean not null default false,          -- member messages: read by the committee
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_member_time on public.chat_messages (member_id, created_at);
+alter table public.chat_messages enable row level security;
+drop policy if exists "chat: member reads own" on public.chat_messages;
+create policy "chat: member reads own" on public.chat_messages for select to authenticated using (member_id = auth.uid());
+drop policy if exists "chat: member writes own" on public.chat_messages;
+create policy "chat: member writes own" on public.chat_messages for insert to authenticated with check (member_id = auth.uid() and sender = 'member');
+revoke all on public.chat_messages from anon, authenticated;
+grant select on public.chat_messages to authenticated;
+grant insert (member_id, sender, body) on public.chat_messages to authenticated;
+
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+-- =====================================================================
 --  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).
 --  Nothing has to be inserted by hand any more.
 -- =====================================================================

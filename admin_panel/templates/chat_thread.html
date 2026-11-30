@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}<p><a href="{{ url_for('admin.chat_list') }}">← সব চ্যাট</a></p><h1>{{ name }}</h1>
+<div class="chat">{% for m in msgs %}<div class="bub {{ 'me' if m.sender == 'staff' else 'them' }}"><div class="who">{{ (m.staff_name or 'কমিটি') if m.sender == 'staff' else name }} · {{ m.created_at[:16].replace('T',' ') }}</div>{{ m.body }}</div>{% endfor %}</div>
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label for="b">উত্তর লিখুন</label><textarea id="b" name="body" maxlength="2000" required style="min-height:90px"></textarea><p><button class="btn">পাঠান</button></p></form>{% endblock %}

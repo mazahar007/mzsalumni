@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}গ্যালারির ছবি{% endblock %}
 {% block body %}<h1>গ্যালারির ছবি</h1>
+<form method="get" class="row" style="margin:12px 0"><input type="hidden" name="status" value="{{ status }}"><input type="number" name="batch" value="{{ batch }}" placeholder="ব্যাচ" style="max-width:110px"><select name="category" style="max-width:200px"><option value="">সব ক্যাটাগরি</option>{% for c in cats %}<option {{ 'selected' if cat == c }}>{{ c }}</option>{% endfor %}</select><button class="btn small">ফিল্টার</button></form>
 <div class="tabs">{% for k, l in [('pending','অপেক্ষায়'),('approved','অনুমোদিত'),('all','সব')] %}<a class="{{ 'on' if status == k }}" href="{{ url_for('admin.photos', status=k) }}">{{ l }}</a>{% endfor %}</div>
 {% if rows %}<div class="thumbs">{% for p in rows %}<div class="thumb"><a href="{{ p.url }}" target="_blank" rel="noopener"><img src="{{ p.url }}" alt="" loading="lazy"></a>
 <div><b>ব্যাচ {{ p.batch }}</b> · {{ p.category }}<br>{{ p.name }}{% if p.caption %}<br><span class="muted">{{ p.caption }}</span>{% endif %}

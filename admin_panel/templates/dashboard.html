@@ -4,6 +4,7 @@
 <div class="grid">
   <a class="stat {{ 'hot' if counts.profiles }}" href="{{ url_for('admin.profiles') }}"><b>{{ counts.profiles }}</b>সদস্য প্রোফাইল</a>
   <a class="stat {{ 'hot' if counts.photos }}" href="{{ url_for('admin.photos') }}"><b>{{ counts.photos }}</b>গ্যালারির ছবি</a>
+  <a class="stat {{ 'hot' if counts.chat }}" href="{{ url_for('admin.chat_list') }}"><b>{{ counts.chat }}</b>নতুন চ্যাট বার্তা</a>
   <a class="stat {{ 'hot' if counts.messages or counts.apps }}" href="{{ url_for('admin.messages') }}"><b>{{ counts.messages + counts.apps }}</b>নতুন বার্তা/আবেদন</a>
   {% if staff.role == 'super_admin' %}<a class="stat {{ 'hot' if counts.staff }}" href="{{ url_for('admin.staff_list') }}"><b>{{ counts.staff }}</b>নতুন এডমিনের আবেদন</a>{% endif %}
   <a class="stat" href="{{ url_for('admin.profiles', status='approved') }}"><b>{{ counts.published }}</b>প্রকাশিত প্রোফাইল</a>

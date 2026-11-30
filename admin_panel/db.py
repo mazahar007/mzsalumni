@@ -94,4 +94,4 @@ class Supabase:
 
 
 def _eq(match):
-    return {k: f"eq.{v}" for k, v in match.items()}
+    return {k: f"eq.{str(v).lower() if isinstance(v, bool) else v}" for k, v in match.items()}

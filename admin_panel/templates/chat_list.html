@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}সদস্যদের বার্তা{% endblock %}
+{% block body %}<h1>সদস্যদের সাথে চ্যাট</h1><p class="muted">সদস্যরা সাইটের ড্যাশবোর্ড থেকে কমিটিকে লেখেন। এখানে উত্তর দিন।</p>
+<table><tr><th>সদস্য</th><th>শেষ বার্তা</th><th>সময়</th><th></th></tr>
+{% for t in items %}<tr><td><b>{{ t.name }}</b> {% if t.unread %}<span class="badge" style="background:var(--brick);color:#fff">{{ t.unread }} নতুন</span>{% endif %}</td>
+<td class="muted">{{ 'আপনারা: ' if t.last.sender == 'staff' }}{{ t.last.body[:80] }}</td><td class="small">{{ t.last.created_at[:16].replace('T',' ') }}</td>
+<td><a class="btn small" href="{{ url_for('admin.chat_thread', mid=t.id) }}">খুলুন</a></td></tr>{% else %}<tr><td colspan="4" class="muted">এখনো কেউ লেখেনি।</td></tr>{% endfor %}</table>{% endblock %}

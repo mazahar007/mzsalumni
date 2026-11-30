@@ -17,7 +17,7 @@ class FakeDb:
 
     def __init__(self):
         self.t = {k: [] for k in ("staff", "profiles", "photos", "site_content", "site_settings", "contact_messages",
-                                  "scholarship_applications", "audit_log", "public_profiles")}
+                                  "scholarship_applications", "audit_log", "public_profiles", "event_registrations", "chat_messages")}
         self.files, self.users, self.banned, self.seq = {}, [], set(), itertools.count(1)
 
     # --- filters
@@ -58,6 +58,9 @@ class FakeDb:
             for r in self.t["staff"]:
                 if r["email"].lower() == row["email"].lower() or (row["role"] == "super_admin" and r["role"] == "super_admin"):
                     raise DbError("409: duplicate key value")
+        if table == "chat_messages":
+            row.setdefault("seen", False)
+            row["created_at"] = f"2026-11-28T10:{next(self.seq):02d}:00+00:00"
         if table == "audit_log":
             row["id"] = next(self.seq)
         if table == "site_content":
@@ -78,13 +81,13 @@ class FakeDb:
     def update(self, table, match, values):
         out = []
         for r in self.t[table]:
-            if self._match(r, {k: f"eq.{v}" for k, v in match.items()}):
+            if self._match(r, {k: f"eq.{str(v).lower() if isinstance(v, bool) else v}" for k, v in match.items()}):
                 r.update(values)
                 out.append(dict(r))
         return out
 
     def delete(self, table, match):
-        self.t[table] = [r for r in self.t[table] if not self._match(r, {k: f"eq.{v}" for k, v in match.items()})]
+        self.t[table] = [r for r in self.t[table] if not self._match(r, {k: f"eq.{str(v).lower() if isinstance(v, bool) else v}" for k, v in match.items()})]
 
     def upload(self, path, data, content_type):
         self.files[path] = (data, content_type)

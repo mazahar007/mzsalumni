@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}{{ k.plural }}{% endblock %}
 {% block body %}<div class="row" style="justify-content:space-between"><h1>{{ k.plural }}</h1><a class="btn" href="{{ url_for('admin.content_new', kind=kind) }}">+ নতুন {{ k.label }}</a></div>
+<form method="get" class="row" style="margin:12px 0"><input type="text" name="q" value="{{ q }}" placeholder="খুঁজুন…" style="max-width:260px"><button class="btn small">খুঁজুন</button></form>
 {% if items %}<table><tr><th>ক্রম</th><th>শিরোনাম</th><th></th><th>অবস্থা</th><th></th></tr>
 {% for i in items %}<tr><td>{{ i.sort }}</td><td><b>{{ i.title or '—' }}</b></td><td class="muted small">{{ i.sub }}</td><td><span class="tag {{ 'pub' if i.published else 'hide' }}">{{ 'প্রকাশিত' if i.published else 'লুকানো' }}</span></td>
-<td class="row"><a class="btn small" href="{{ url_for('admin.content_edit', kind=kind, cid=i.id) }}">সম্পাদনা</a>
+<td class="row"><a class="btn small" href="{{ url_for('admin.content_edit', kind=kind, cid=i.id) }}">সম্পাদনা</a>{% if kind == 'event' %}<a class="btn ghost small" href="{{ url_for('admin.registrations', eid=i.id) }}">নিবন্ধন ({{ i.regs }})</a>{% endif %}
 <form method="post" action="{{ url_for('admin.content_action', kind=kind, cid=i.id, action='toggle') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost small">{{ 'লুকান' if i.published else 'প্রকাশ' }}</button></form>
 <form method="post" action="{{ url_for('admin.content_action', kind=kind, cid=i.id, action='delete') }}" data-confirm="মুছে ফেলবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger small">মুছুন</button></form></td></tr>{% endfor %}</table>
 {% else %}<p class="muted">এখনো কিছু যোগ করা হয়নি।{% if staff.role == 'super_admin' %} (সেটিংস পাতা থেকে নমুনা তথ্য বসাতে পারেন।){% endif %}</p>{% endif %}{% endblock %}

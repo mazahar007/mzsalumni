@@ -1,7 +1,9 @@
+import csv
+import io
 import re
 import uuid
 
-from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for)
+from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session, url_for)
 
 from . import security as sec
 from .content import KINDS, ORDER, IMAGE_TYPES, parse_form, store_upload, summary, used_files
@@ -153,7 +155,8 @@ def index():
     counts = {"profiles": d.count("profiles", {"status": "eq.pending"}), "photos": d.count("photos", {"status": "eq.pending"}),
               "messages": d.count("contact_messages", {"handled": "eq.false"}), "apps": d.count("scholarship_applications", {"handled": "eq.false"}),
               "staff": d.count("staff", {"status": "eq.pending"}) if g.staff["role"] == "super_admin" else 0,
-              "published": d.count("profiles", {"published": "not.is.null"})}
+              "published": d.count("profiles", {"published": "not.is.null"}),
+              "chat": d.count("chat_messages", {"sender": "eq.member", "seen": "eq.false"})}
     return render_template("dashboard.html", counts=counts, nav="home")
 
 
@@ -170,9 +173,14 @@ def profiles():
     params = {"select": "id,status,draft,submitted,published,submitted_at,approved_at,review_note"}
     if status in ("pending", "approved", "rejected", "draft"):
         params["status"] = f"eq.{status}"
-    rows = db().select("profiles", params, order="submitted_at.desc.nullslast,draft_updated_at.desc", limit=100)
+    rows = db().select("profiles", params, order="submitted_at.desc.nullslast,draft_updated_at.desc", limit=500)
     items = [{"id": r["id"], "name": _name(r), "status": r["status"], "d": r.get("submitted") or r.get("draft") or r.get("published") or {}, "at": r.get("submitted_at") or r.get("approved_at")} for r in rows]
-    return render_template("profiles.html", items=items, status=status, nav="profiles")
+    q, batch = request.args.get("q", "").strip().lower(), request.args.get("batch", "").strip()
+    if q:
+        items = [i for i in items if q in " ".join(str(i["d"].get(k, "")) for k in ("name", "prof", "city", "org", "email", "phone")).lower()]
+    if batch:
+        items = [i for i in items if str(i["d"].get("batch", "")) == batch]
+    return render_template("profiles.html", items=items[:150], status=status, q=request.args.get("q", ""), batch=batch, nav="profiles")
 
 
 @bp.route("/profiles/<pid>")
@@ -231,8 +239,13 @@ def profile_action(pid, action):
 def photos():
     status = request.args.get("status", "pending")
     params = {"status": f"eq.{status}"} if status in ("pending", "approved") else {}
+    batch, cat = request.args.get("batch", "").strip(), request.args.get("category", "").strip()
+    if re.fullmatch(r"\d{4}", batch):
+        params["batch"] = f"eq.{batch}"
+    if cat in _cats():
+        params["category"] = f"eq.{cat}"
     rows = db().select("photos", params, order="created_at.desc", limit=120)
-    return render_template("photos.html", rows=rows, status=status, nav="photos", cats=_cats())
+    return render_template("photos.html", rows=rows, status=status, batch=batch, cat=cat, nav="photos", cats=_cats())
 
 
 def _cats():
@@ -303,7 +316,10 @@ def members():
         banned = bool(u.get("banned_until")) and str(u["banned_until"]) > sec.iso(sec.now())
         rows.append({"id": u["id"], "email": u.get("email") or u.get("phone") or "—", "name": (pr.get("draft") or {}).get("name", ""), "batch": (pr.get("draft") or {}).get("batch", ""),
                      "status": pr.get("status", "—"), "created": (u.get("created_at") or "")[:10], "last": (u.get("last_sign_in_at") or "")[:10], "banned": banned})
-    return render_template("members.html", rows=rows, page=page, more=len(users) == 50, nav="members")
+    q = request.args.get("q", "").strip().lower()
+    if q:
+        rows = [r for r in rows if q in f"{r['email']} {r['name']} {r['batch']}".lower()]
+    return render_template("members.html", rows=rows, page=page, more=len(users) == 50, q=request.args.get("q", ""), nav="members")
 
 
 @bp.post("/members/<mid>/<action>")
@@ -341,8 +357,15 @@ def kind_or_404(kind):
 def content_list(kind):
     k = kind_or_404(kind)
     rows = db().select("site_content", {"kind": f"eq.{kind}"}, order=ORDER[kind], limit=300)
-    items = [{"id": r["id"], "title": summary(kind, r["data"])[0], "sub": summary(kind, r["data"])[1], "published": r["published"], "sort": r["sort"]} for r in rows]
-    return render_template("content_list.html", kind=kind, k=k, items=items, nav=kind)
+    regs = {}
+    if kind == "event":
+        for r in db().select("event_registrations", {"select": "event_id"}, limit=5000):
+            regs[r["event_id"]] = regs.get(r["event_id"], 0) + 1
+    items = [{"id": r["id"], "title": summary(kind, r["data"])[0], "sub": summary(kind, r["data"])[1], "published": r["published"], "sort": r["sort"], "regs": regs.get(r["id"], 0)} for r in rows]
+    q = request.args.get("q", "").strip().lower()
+    if q:
+        items = [i for i in items if q in f"{i['title']} {i['sub']}".lower()]
+    return render_template("content_list.html", kind=kind, k=k, items=items, q=request.args.get("q", ""), nav=kind)
 
 
 def _profile_options():
@@ -553,3 +576,153 @@ def account():
             flash("পাসওয়ার্ড বদলানো হয়েছে।", "ok")
             return redirect(url_for("admin.account"))
     return render_template("account.html", nav="account")
+
+
+# ------------------------------------------------------------------ CSV: spreadsheet-safe
+def _csv_cell(v):
+    v = "" if v is None else str(v)
+    return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v          # stops formula injection in Excel
+
+
+def _csv_response(name, header, rows):
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(header)
+    for r in rows:
+        w.writerow([_csv_cell(c) for c in r])
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv; charset=utf-8", headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
+@bp.route("/members/export.csv")
+@sec.login_required
+def members_csv():
+    rows = db().select("profiles", {"select": "id,status,draft,published"}, limit=5000)
+    out = []
+    for r in rows:
+        d = r.get("published") or r.get("draft") or {}
+        out.append([d.get("name"), d.get("batch"), d.get("section"), d.get("prof"), d.get("designation"), d.get("org"), d.get("city"), d.get("country"),
+                    (r.get("draft") or {}).get("phone"), (r.get("draft") or {}).get("email"), r["status"]])
+    out.sort(key=lambda x: (str(x[1] or ""), str(x[0] or "")))
+    log("members.export", f"{len(out)} rows")
+    return _csv_response("members.csv", ["নাম", "ব্যাচ", "শাখা", "পেশা", "পদবি", "প্রতিষ্ঠান", "শহর", "দেশ", "ফোন", "ইমেইল", "অবস্থা"], out)
+
+
+# ------------------------------------------------------------------ edit a member's profile
+EDIT_FIELDS = [("name", "পুরো নাম", 80), ("batch", "ব্যাচ", 4), ("section", "শাখা", 40), ("prof", "পেশা", 80), ("designation", "পদবি", 80),
+               ("org", "প্রতিষ্ঠান", 120), ("university", "উচ্চশিক্ষা", 120), ("city", "শহর", 60), ("country", "দেশ", 60), ("bio", "পরিচিতি", 1200)]
+
+
+@bp.route("/profiles/<pid>/edit", methods=["GET", "POST"])
+@sec.login_required
+def profile_edit(pid):
+    pid = uid_or_404(pid)
+    rows = db().select("profiles", {"id": f"eq.{pid}"}, limit=1)
+    if not rows:
+        abort(404)
+    r = rows[0]
+    cur = r.get("published") or r.get("draft") or {}
+    if request.method == "POST":
+        vals, errors = {}, []
+        for key, label, mx in EDIT_FIELDS:
+            v = request.form.get(key, "").strip()
+            if len(v) > mx:
+                errors.append(f"{label} {mx} অক্ষরের বেশি।")
+            vals[key] = v
+        if not vals["name"]:
+            errors.append("নাম লিখুন।")
+        if vals["batch"] and not (re.fullmatch(r"\d{4}", vals["batch"]) and 1940 <= int(vals["batch"]) <= 2100):
+            errors.append("ব্যাচ ঠিক নয়।")
+        if errors:
+            for e in errors:
+                flash(e, "err")
+            return render_template("profile_edit.html", r=r, d={**cur, **vals}, fields=EDIT_FIELDS, name=_name(r), nav="profiles"), 400
+        if vals["batch"]:
+            vals["batch"] = int(vals["batch"])
+        upd = {}
+        for col in ("draft", "submitted", "published"):                 # keep every copy in step
+            if r.get(col) is not None:
+                upd[col] = {**r[col], **{k: v for k, v in vals.items() if v != "" or k in r[col]}}
+        db().update("profiles", {"id": pid}, upd)
+        log("profile.edit", vals["name"])
+        flash("প্রোফাইল সংরক্ষিত হয়েছে।", "ok")
+        return redirect(url_for("admin.profile", pid=pid))
+    return render_template("profile_edit.html", r=r, d=cur, fields=EDIT_FIELDS, name=_name(r), nav="profiles")
+
+
+# ------------------------------------------------------------------ event registrations
+def _event_or_404(eid):
+    rows = db().select("site_content", {"id": f"eq.{uid_or_404(eid)}", "kind": "eq.event"}, limit=1)
+    if not rows:
+        abort(404)
+    return rows[0]
+
+
+@bp.route("/events/<eid>/registrations")
+@sec.login_required
+def registrations(eid):
+    ev = _event_or_404(eid)
+    rows = db().select("event_registrations", {"event_id": f"eq.{eid}"}, order="created_at.asc", limit=2000)
+    return render_template("registrations.html", ev=ev, rows=rows, people=sum(1 + int(r.get("guests") or 0) for r in rows), nav="event")
+
+
+@bp.route("/events/<eid>/registrations.csv")
+@sec.login_required
+def registrations_csv(eid):
+    ev = _event_or_404(eid)
+    rows = db().select("event_registrations", {"event_id": f"eq.{eid}"}, order="created_at.asc", limit=5000)
+    log("event.export", ev["data"].get("title", ""))
+    return _csv_response("registrations.csv", ["নাম", "ব্যাচ", "ফোন", "অতিথি", "সময়"], [[r["name"], r["batch"], r["phone"], r["guests"], str(r["created_at"])[:16]] for r in rows])
+
+
+@bp.post("/registrations/<rid>/delete")
+@sec.login_required
+def registration_delete(rid):
+    rows = db().select("event_registrations", {"id": f"eq.{uid_or_404(rid)}"}, limit=1)
+    if not rows:
+        abort(404)
+    db().delete("event_registrations", {"id": rid})
+    log("event.unregister", rows[0]["name"])
+    return redirect(url_for("admin.registrations", eid=rows[0]["event_id"]))
+
+
+# ------------------------------------------------------------------ chat with members
+def _member_names(ids):
+    if not ids:
+        return {}
+    rows = db().select("profiles", {"select": "id,draft", "id": f"in.({','.join(ids)})"})
+    return {r["id"]: (r.get("draft") or {}).get("name") or "(নাম নেই)" for r in rows}
+
+
+@bp.route("/chat")
+@sec.login_required
+def chat_list():
+    msgs = db().select("chat_messages", order="created_at.desc", limit=800)
+    threads = {}
+    for m in msgs:                                                   # newest first
+        t = threads.setdefault(m["member_id"], {"id": m["member_id"], "last": m, "unread": 0})
+        if m["sender"] == "member" and not m["seen"]:
+            t["unread"] += 1
+    names = _member_names(list(threads))
+    items = [{**t, "name": names.get(t["id"], "—")} for t in threads.values()]
+    items.sort(key=lambda t: str(t["last"]["created_at"]), reverse=True)
+    items.sort(key=lambda t: t["unread"] == 0)
+    return render_template("chat_list.html", items=items, nav="chat")
+
+
+@bp.route("/chat/<mid>", methods=["GET", "POST"])
+@sec.login_required
+def chat_thread(mid):
+    mid = uid_or_404(mid)
+    if request.method == "POST":
+        body = request.form.get("body", "").strip()
+        if not body or len(body) > 2000:
+            flash("বার্তা লিখুন (সর্বোচ্চ ২০০০ অক্ষর)।", "err")
+        else:
+            db().insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_name": g.staff["name"], "body": body})
+            log("chat.reply", mid)
+        return redirect(url_for("admin.chat_thread", mid=mid))
+    msgs = db().select("chat_messages", {"member_id": f"eq.{mid}"}, order="created_at.asc", limit=300)
+    if not msgs:
+        abort(404)
+    db().update("chat_messages", {"member_id": mid, "sender": "member", "seen": False}, {"seen": True})
+    return render_template("chat_thread.html", msgs=msgs, mid=mid, name=_member_names([mid]).get(mid, "—"), nav="chat")

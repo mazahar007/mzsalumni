@@ -17,7 +17,7 @@
 </dl>
 {% if d.photos %}<h2>স্মৃতির ছবি</h2><div class="thumbs">{% for u in d.photos %}<div class="thumb"><img src="{{ u }}" alt=""></div>{% endfor %}</div>{% endif %}
 </div>
-<div class="card"><div class="row">
+<div class="card"><div class="row"><a class="btn ghost" href="{{ url_for('admin.profile_edit', pid=r.id) }}">✎ তথ্য সম্পাদনা</a>
 {% if r.submitted %}<form method="post" action="{{ url_for('admin.profile_action', pid=r.id, action='approve') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ url_for('admin.profiles') }}"><button class="btn ok">✓ অনুমোদন দিন</button></form>
 <form method="post" action="{{ url_for('admin.profile_action', pid=r.id, action='reject') }}" class="row"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="text" name="note" maxlength="300" placeholder="ফেরত দেওয়ার কারণ (সদস্য দেখবেন)" style="width:280px"><button class="btn danger">ফেরত পাঠান</button></form>{% endif %}
 {% if pub %}<form method="post" action="{{ url_for('admin.profile_action', pid=r.id, action='unpublish') }}" data-confirm="প্রোফাইলটি ডিরেক্টরি থেকে নামাবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost">ডিরেক্টরি থেকে নামান</button></form>{% endif %}

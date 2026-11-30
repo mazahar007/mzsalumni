@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}ইভেন্ট নিবন্ধন{% endblock %}
+{% block body %}<p><a href="{{ url_for('admin.content_list', kind='event') }}">← ইভেন্ট</a></p>
+<h1>{{ ev.data.title }} — নিবন্ধন</h1><p class="muted">{{ rows|length }} জন নিবন্ধিত, অতিথিসহ মোট {{ people }} জন।</p>
+<p><a class="btn ghost small" href="{{ url_for('admin.registrations_csv', eid=ev.id) }}">⬇ CSV ডাউনলোড</a></p>
+<table><tr><th>নাম</th><th>ব্যাচ</th><th>ফোন</th><th>অতিথি</th><th>সময়</th><th></th></tr>
+{% for r in rows %}<tr><td><b>{{ r.name }}</b></td><td>{{ r.batch or '—' }}</td><td>{{ r.phone }}</td><td>{{ r.guests }}</td><td class="small">{{ r.created_at[:16].replace('T',' ') }}</td>
+<td><form method="post" action="{{ url_for('admin.registration_delete', rid=r.id) }}" data-confirm="নিবন্ধন বাতিল করবেন?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger small">বাতিল</button></form></td></tr>{% else %}<tr><td colspan="6" class="muted">এখনো কেউ নিবন্ধন করেনি।</td></tr>{% endfor %}</table>{% endblock %}

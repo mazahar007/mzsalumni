@@ -291,3 +291,90 @@ def test_dashboard_counts(admin_client, db):
     _profile(db)
     html = admin_client.get("/admin/").get_data(as_text=True)
     assert re.search(r"<b>1</b>সদস্য প্রোফাইল", html)
+
+
+# ---------------------------------------------------------------- CSV, edit, search, registrations, chat
+def test_members_csv_download_and_formula_guard(admin_client, db):
+    _profile(db, "approved", name="=HYPERLINK(\"x\")")
+    db.t["profiles"][0]["published"] = {"name": "=HYPERLINK(\"x\")", "batch": 2006, "prof": "ডাক্তার", "city": "ঢাকা"}
+    r = admin_client.get("/admin/members/export.csv")
+    assert r.status_code == 200 and r.mimetype == "text/csv" and "attachment" in r.headers["Content-Disposition"]
+    text = r.get_data(as_text=True)
+    assert text.startswith("﻿") and "ডাক্তার" in text and "'=HYPERLINK" in text
+    assert "export" in " ".join(a["action"] for a in db.t["audit_log"]).lower()
+
+
+def test_profiles_search_and_batch_filter(admin_client, db):
+    _profile(db, "pending")
+    html = admin_client.get("/admin/profiles?status=all&q=মাজহার").get_data(as_text=True)
+    assert "মাজহারুল" in html
+    assert "মাজহারুল" not in admin_client.get("/admin/profiles?status=all&q=অন্যকেউ").get_data(as_text=True)
+    assert "মাজহারুল" not in admin_client.get("/admin/profiles?status=all&batch=1999").get_data(as_text=True)
+    assert "মাজহারুল" in admin_client.get("/admin/profiles?status=all&batch=2006").get_data(as_text=True)
+
+
+def test_edit_profile_updates_all_copies(admin_client, db):
+    row = _profile(db)
+    row["published"] = {"name": "পুরনো", "batch": 2006, "bio": "x"}
+    url = f"/admin/profiles/{row['id']}/edit"
+    assert admin_client.get(url).status_code == 200
+    r = post(admin_client, url, {"name": "নতুন নাম", "batch": "2007", "prof": "শিক্ষক", "city": "ঢাকা", "bio": "ঠিক করা"}, page=url)
+    assert r.status_code == 302
+    p = db.t["profiles"][0]
+    for col in ("draft", "submitted", "published"):
+        assert p[col]["name"] == "নতুন নাম" and p[col]["batch"] == 2007
+    assert p["draft"]["phone"] == "017"                                    # untouched private data stays
+    bad = post(admin_client, url, {"name": "", "batch": "abc"}, page=url)
+    assert bad.status_code == 400 and db.t["profiles"][0]["draft"]["name"] == "নতুন নাম"
+
+
+def test_photo_and_content_filters(admin_client, db):
+    db.t["photos"] += [{"id": "a" * 8 + "-aaaa-4aaa-8aaa-" + "a" * 12, "name": "ক", "batch": 1990, "category": "ক্লাসরুম", "caption": "", "path": "p", "url": "https://x/1.jpg", "status": "approved"},
+                       {"id": "b" * 8 + "-bbbb-4bbb-8bbb-" + "b" * 12, "name": "খ", "batch": 2000, "category": "পুনর্মিলনী", "caption": "", "path": "q", "url": "https://x/2.jpg", "status": "approved"}]
+    html = admin_client.get("/admin/photos?status=approved&batch=1990").get_data(as_text=True)
+    assert "https://x/1.jpg" in html and "https://x/2.jpg" not in html
+    page = "/admin/content/notice/new"
+    post(admin_client, page, {"title": "আলফা", "date": "2026-11-20", "body": "b", "published": "on"}, page=page)
+    post(admin_client, page, {"title": "বিটা", "date": "2026-11-20", "body": "b", "published": "on"}, page=page)
+    html = admin_client.get("/admin/content/notice?q=আলফা").get_data(as_text=True)
+    assert "আলফা" in html and "বিটা" not in html
+
+
+def test_event_registrations_list_csv_delete(admin_client, db):
+    page = "/admin/content/event/new"
+    post(admin_client, page, {"title": "পুনর্মিলনী", "date": "2027-01-22T16:00", "published": "on"}, page=page)
+    eid = db.t["site_content"][0]["id"]
+    rid = "55555555-5555-4555-8555-555555555555"
+    db.t["event_registrations"] += [{"id": rid, "event_id": eid, "name": "রহিম", "batch": "95", "phone": "01711111111", "guests": 2, "created_at": "2026-11-28T10:00:00+00:00"}]
+    assert "নিবন্ধন (1)" in admin_client.get("/admin/content/event").get_data(as_text=True)
+    html = admin_client.get(f"/admin/events/{eid}/registrations").get_data(as_text=True)
+    assert "রহিম" in html and "মোট 3 জন" in html
+    csvt = admin_client.get(f"/admin/events/{eid}/registrations.csv").get_data(as_text=True)
+    assert "01711111111" in csvt
+    post(admin_client, f"/admin/registrations/{rid}/delete", page="/admin/")
+    assert not db.t["event_registrations"]
+    assert admin_client.get("/admin/events/not-a-uuid/registrations").status_code == 404
+
+
+def test_chat_inbox_reply_and_seen(admin_client, db):
+    mid = "66666666-6666-4666-8666-666666666666"
+    db.t["profiles"].append({"id": mid, "status": "draft", "draft": {"name": "সদস্য ক"}, "submitted": None, "published": None})
+    db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "ব্যাচ বদলাতে চাই"})
+    assert "১" in "১" and "1" in admin_client.get("/admin/").get_data(as_text=True)
+    inbox = admin_client.get("/admin/chat").get_data(as_text=True)
+    assert "সদস্য ক" in inbox and "1 নতুন" in inbox
+    thread = f"/admin/chat/{mid}"
+    assert "ব্যাচ বদলাতে চাই" in admin_client.get(thread).get_data(as_text=True)
+    assert db.t["chat_messages"][0]["seen"] is True                       # opening the thread marks it read
+    assert "নতুন" not in admin_client.get("/admin/chat").get_data(as_text=True).split("সদস্য ক")[1].split("</tr>")[0]
+    post(admin_client, thread, {"body": "ঠিক করে দিচ্ছি"}, page=thread)
+    last = db.t["chat_messages"][-1]
+    assert last["sender"] == "staff" and last["staff_name"] == "এডমিন" and last["body"] == "ঠিক করে দিচ্ছি"
+    post(admin_client, thread, {"body": "   "}, page=thread)
+    assert len(db.t["chat_messages"]) == 2
+    assert admin_client.get("/admin/chat/77777777-7777-4777-8777-777777777777").status_code == 404
+
+
+def test_new_pages_need_login(make_client):
+    for u in ("/admin/chat", "/admin/members/export.csv", "/admin/events/11111111-1111-4111-8111-111111111111/registrations"):
+        assert make_client().get(u).status_code == 302
