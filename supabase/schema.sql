@@ -254,6 +254,11 @@ create table if not exists public.audit_log (
 alter table public.audit_log enable row level security;
 revoke all on public.audit_log from anon, authenticated;
 
+-- the admin panel connects as service_role: make sure it may use every table
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
 -- (the older committee functions above — is_admin(), approve_profile() … and the `admins` table — still work
 --  but the admin panel no longer needs them: it approves with the service_role key.)
 
