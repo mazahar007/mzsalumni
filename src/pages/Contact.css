@@ -20,3 +20,8 @@
   .mapcard::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(18,9,7,.85),rgba(18,9,7,.1))}
   .mapcard div{position:relative;padding:26px;color:#fff}
   .mapcard h3{font-size:24px;margin-bottom:10px}
+
+  .mapwrap{border-radius:28px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 20px 44px rgba(60,20,15,.1);display:flex;flex-direction:column;align-self:start}
+  .mapframe{width:100%;height:clamp(300px,36vw,400px);border:0;display:block;background:#eee}
+  .mapbar{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:16px 20px}
+  .mapbar span{color:var(--muted);line-height:1.5;flex:1;min-width:180px}

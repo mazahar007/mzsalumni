@@ -429,3 +429,16 @@ def test_admins_cannot_reach_batch_group_chats(admin_client, super_client, db):
             assert cl.get(url).status_code == 404
         assert "গোপন আড্ডা" not in cl.get("/admin/").get_data(as_text=True)
         assert "গ্রুপ" not in cl.get("/admin/").get_data(as_text=True)
+
+
+def test_map_settings_are_validated(super_client, db):
+    iframe = '<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1d3&amp;hl=bn" width="600"></iframe>'
+    r = post(super_client, "/admin/settings", {"address": "ময়মনসিংহ", "map_link": "https://maps.app.goo.gl/abc123", "map_embed": iframe, "goal": "0", "raised": "0"}, page="/admin/settings")
+    c = {x["key"]: x["value"] for x in db.t["site_settings"]}["contact"]
+    assert r.status_code == 302 and c["map_link"] == "https://maps.app.goo.gl/abc123"
+    assert c["map_embed"] == "https://www.google.com/maps/embed?pb=!1m18!1m12!1d3&hl=bn"
+    post(super_client, "/admin/settings", {"map_link": "javascript:alert(1)", "map_embed": '<iframe src="https://evil.example/x"></iframe>', "goal": "0", "raised": "0"}, page="/admin/settings")
+    c = {x["key"]: x["value"] for x in db.t["site_settings"]}["contact"]
+    assert c["map_link"] == "" and c["map_embed"] == ""
+    post(super_client, "/admin/settings", {"map_link": "https://evil.example/maps", "goal": "0", "raised": "0"}, page="/admin/settings")
+    assert {x["key"]: x["value"] for x in db.t["site_settings"]}["contact"]["map_link"] == ""

@@ -6,6 +6,10 @@
 <div class="two"><div><label>ইমেইল</label><input type="text" name="email" value="{{ v.contact.email }}" maxlength="120"></div><div><label>ফোন</label><input type="text" name="phone" value="{{ v.contact.phone }}" maxlength="40"></div>
 <div><label>ফেসবুক পেজের লিংক</label><input type="url" name="facebook" value="{{ v.contact.facebook }}"></div><div><label>ইউটিউব চ্যানেলের লিংক</label><input type="url" name="youtube" value="{{ v.contact.youtube }}"></div></div>
 <label>ঠিকানা</label><textarea name="address" style="min-height:70px" maxlength="300">{{ v.contact.address }}</textarea>
+<div class="help">ঠিকানা দিলে যোগাযোগ পাতায় সেই জায়গার গুগল ম্যাপ নিজে থেকে দেখাবে।</div>
+<div class="two"><div><label>গুগল ম্যাপের লিংক (বাটনের জন্য)</label><input type="url" name="map_link" value="{{ v.contact.map_link }}" placeholder="https://maps.app.goo.gl/…"><div class="help">Google Maps-এ জায়গাটা খুঁজে <b>শেয়ার → লিংক কপি</b>।</div></div></div>
+<label>ম্যাপ এমবেড (ঐচ্ছিক, আরও নিখুঁত পিনের জন্য)</label><textarea name="map_embed" style="min-height:90px" placeholder='<iframe src="https://www.google.com/maps/embed?pb=..." ...></iframe>'>{{ v.contact.map_embed }}</textarea>
+<div class="help">Google Maps → <b>শেয়ার → ম্যাপ এমবেড করুন (Embed a map) → HTML কপি</b> করে এখানে পেস্ট করুন। না দিলে ঠিকানা থেকে ম্যাপ বানানো হবে।</div>
 <h2>মেধাবৃত্তি তহবিল (টাকা)</h2>
 <div class="two"><div><label>লক্ষ্য</label><input type="number" name="goal" value="{{ v.fund.goal }}" min="0"></div><div><label>সংগৃহীত</label><input type="number" name="raised" value="{{ v.fund.raised }}" min="0"></div></div><div class="help">লক্ষ্য ০ হলে হোম ও মেধাবৃত্তি পাতায় তহবিলের বার দেখাবে না।</div>
 <p class="muted small">সদস্যপদের ফি ও সুবিধা এখন বাম মেনুর <a href="{{ url_for('admin.content_list', kind='plan') }}">সদস্যপদের ধরন ও ফি</a> থেকে বদলান।</p>

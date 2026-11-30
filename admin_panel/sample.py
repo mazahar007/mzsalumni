@@ -34,6 +34,6 @@ SAMPLE = {
         {"name": "নাম যুক্ত করুন", "cls": "দশম শ্রেণি", "year": "২০২৬"}],
 }
 SETTINGS = {
-    "contact": {"email": "", "phone": "", "address": "ময়মনসিংহ জিলা স্কুল, ময়মনসিংহ, বাংলাদেশ", "facebook": "", "youtube": ""},
+    "contact": {"email": "", "phone": "", "address": "ময়মনসিংহ জিলা স্কুল, ময়মনসিংহ, বাংলাদেশ", "facebook": "", "youtube": "", "map_link": "", "map_embed": ""},
     "fund": {"goal": 0, "raised": 0},
 }

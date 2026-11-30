@@ -18,6 +18,9 @@ function Copy({ text }) {
 
 export default function Contact() {
   const { settings } = useSettings(), c = settings.contact || {};
+  const place = c.address || 'ময়মনসিংহ জিলা স্কুল, ময়মনসিংহ';
+  const embed = c.map_embed || `https://www.google.com/maps?q=${encodeURIComponent(place)}&output=embed`;
+  const link = c.map_link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
   const [f, setF] = useState({ name: '', batch: '', msg: '' }), [st, setSt] = useState('');
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const send = async e => {
@@ -48,7 +51,10 @@ export default function Contact() {
                 {st === 'error' && <span style={{ color: 'var(--brick)' }}>পাঠানো যায়নি, পরে আবার চেষ্টা করুন।</span>}</div>
             </Reveal>
           </div>
-          <Reveal variant="zoom" className="mapcard"><div><h3>স্কুলে আসার পথ</h3><a className="btn light" href="https://www.google.com/maps/search/?api=1&query=Mymensingh+Zilla+School" target="_blank" rel="noopener noreferrer">ম্যাপে দেখুন ↗</a></div></Reveal>
+          <Reveal variant="zoom" className="mapwrap">
+            <iframe className="mapframe" title="ম্যাপ — ময়মনসিংহ জিলা স্কুল" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen src={embed}></iframe>
+            <div className="mapbar"><span>{c.address || 'ময়মনসিংহ জিলা স্কুল, ময়মনসিংহ'}</span><a className="btn" href={link} target="_blank" rel="noopener noreferrer">ম্যাপে খুলুন ↗</a></div>
+          </Reveal>
         </section>
       </main>
     </Page>

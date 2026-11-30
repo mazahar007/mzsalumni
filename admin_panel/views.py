@@ -477,6 +477,18 @@ def message_action(which, mid, action):
 
 
 # ------------------------------------------------------------------ super admin: settings, staff, audit
+MAP_LINK = re.compile(r"^https://(www\.google\.com/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl/maps|g\.co/kgs)[\w\-/.?=&%,@!+:;#]{0,400}$")
+MAP_EMBED = re.compile(r"^https://www\.google\.com/maps/embed\?[\w\-=&%.,!+:;/@ ]{10,1500}$")
+
+
+def _map_embed(v):
+    """Accepts the whole <iframe …> snippet or just its src; only Google Maps embed addresses are kept."""
+    v = (v or "").strip()
+    m = re.search(r'src=["\']([^"\']+)["\']', v)
+    url = (m.group(1) if m else v).replace("&amp;", "&")
+    return url if MAP_EMBED.match(url) else ""
+
+
 @bp.route("/settings", methods=["GET", "POST"])
 @sec.super_required
 def settings():
@@ -486,7 +498,11 @@ def settings():
         f = request.form
         num = lambda v: int(v) if re.fullmatch(r"\d{1,10}", (v or "").strip()) else 0   # noqa: E731
         url = lambda v: v.strip() if re.fullmatch(r"(https?://[^\s]{3,300})?", v.strip()) else ""   # noqa: E731
-        new = {"contact": {"email": f.get("email", "").strip()[:120], "phone": f.get("phone", "").strip()[:40], "address": f.get("address", "").strip()[:300],
+        embed = _map_embed(f.get("map_embed", ""))
+        link = f.get("map_link", "").strip()
+        if f.get("map_embed", "").strip() and not embed:
+            flash("ম্যাপ এমবেড ঠিক নয় — Google Maps → শেয়ার → \"Embed a map\" থেকে পাওয়া কোড বা src লিংক দিন। বাকি তথ্য সংরক্ষিত হয়েছে।", "warn")
+        new = {"contact": {"map_link": link if MAP_LINK.match(link) else "", "map_embed": embed, "email": f.get("email", "").strip()[:120], "phone": f.get("phone", "").strip()[:40], "address": f.get("address", "").strip()[:300],
                            "facebook": url(f.get("facebook", "")), "youtube": url(f.get("youtube", ""))},
                "fund": {"goal": num(f.get("goal")), "raised": num(f.get("raised"))}}
         for key, val in new.items():
