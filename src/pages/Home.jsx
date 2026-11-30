@@ -252,15 +252,23 @@ function Explore() {
 }
 
 function Teaser({ ev }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now()), title = useRef();
+  // the event name stays on one line: it shrinks (down to a minimum) until it fits the card
+  useEffect(() => {
+    const h = title.current; if (!h) return;
+    const fit = () => { let size = 30; h.style.fontSize = size + 'px'; while (h.scrollWidth > h.clientWidth && size > 15) { size -= 1; h.style.fontSize = size + 'px'; } };
+    fit(); document.fonts && document.fonts.ready.then(fit); addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, [ev && ev.title]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const s = ev ? Math.max(0, Math.floor((new Date(ev.date) - now) / 1000)) : 0;
   const v = [['দিন', Math.floor(s / 86400)], ['ঘণ্টা', Math.floor(s % 86400 / 3600)], ['মিনিট', Math.floor(s % 3600 / 60)], ['সেকেন্ড', s % 60]];
   return (
     <Reveal variant="zoom" className="teaser" style={ev && ev.photo ? { background: `linear-gradient(180deg, rgba(17,8,7,.45) 0%, rgba(17,8,7,.9) 70%), url("${ev.photo}") center/cover` } : undefined}>
-      <div className="eyebrow">পরবর্তী ইভেন্ট</div>
+      <div className="nxt"><i></i>পরবর্তী ইভেন্ট</div>
       {ev ? <>
-        <h3>{ev.title}</h3><p style={{ color: 'var(--on-night-muted)' }}>{ev.place}</p>
+        <h3 className="evt" ref={title} title={ev.title}>{ev.title}</h3>
+        {ev.place && <p className="evp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" /></svg>{ev.place}</p>}
         <div className="cdrow">{v.map(([l, n]) => <div key={l}><b>{bn(String(n).padStart(2, '0'))}</b><small>{l}</small></div>)}</div></>
         : <><h3>শীঘ্রই জানানো হবে</h3><p style={{ color: 'var(--on-night-muted)' }}>নতুন ইভেন্টের তারিখ ঠিক হলে এখানে দেখা যাবে।</p></>}
       <TLink className="btn light" to="/events">সব ইভেন্ট →</TLink>
