@@ -378,3 +378,26 @@ def test_chat_inbox_reply_and_seen(admin_client, db):
 def test_new_pages_need_login(make_client):
     for u in ("/admin/chat", "/admin/members/export.csv", "/admin/events/11111111-1111-4111-8111-111111111111/registrations"):
         assert make_client().get(u).status_code == 302
+
+
+def test_chat_attachments_both_ways(admin_client, db):
+    mid = "88888888-8888-4888-8888-888888888888"
+    db.t["profiles"].append({"id": mid, "status": "draft", "draft": {"name": "সদস্য খ"}, "submitted": None, "published": None})
+    db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "📎 ছবি", "file_path": f"{mid}/chat-abc.jpg", "file_name": "me.jpg", "file_kind": "image"})
+    db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "evil", "file_path": "other-user/secret.jpg", "file_name": "x", "file_kind": "image"})
+    db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "evil2", "file_path": "javascript:alert(1)", "file_name": "x", "file_kind": "file"})
+    thread = f"/admin/chat/{mid}"
+    html = admin_client.get(thread).get_data(as_text=True)
+    assert f"/media/{mid}/chat-abc.jpg" in html                              # own folder: shown
+    assert "other-user/secret.jpg" not in html and "javascript:" not in html  # anything else: ignored
+    # staff reply with a PDF
+    r = post(admin_client, thread, {"body": "", "file": (io.BytesIO(PDF), "ফর্ম.pdf")}, page=thread, content_type="multipart/form-data")
+    assert r.status_code == 302
+    last = db.t["chat_messages"][-1]
+    assert last["sender"] == "staff" and last["file_kind"] == "file" and last["file_path"].startswith("admin/chat/") and last["file_path"].endswith(".pdf") and last["body"] == "📎 ফাইল"
+    assert "ফর্ম.pdf" in admin_client.get(thread).get_data(as_text=True)
+    # nothing at all, and a fake file, are refused
+    n = len(db.t["chat_messages"])
+    post(admin_client, thread, {"body": ""}, page=thread, content_type="multipart/form-data")
+    post(admin_client, thread, {"body": "x", "file": (io.BytesIO(b"<html>"), "a.png")}, page=thread, content_type="multipart/form-data")
+    assert len(db.t["chat_messages"]) == n

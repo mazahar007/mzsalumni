@@ -6,7 +6,7 @@ import uuid
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session, url_for)
 
 from . import security as sec
-from .content import KINDS, ORDER, IMAGE_TYPES, parse_form, store_upload, summary, used_files
+from .content import KINDS, ORDER, FILE_TYPES, IMAGE_TYPES, parse_form, store_upload, summary, used_files
 from .db import DbError
 from .sample import SAMPLE, SETTINGS
 
@@ -709,20 +709,57 @@ def chat_list():
     return render_template("chat_list.html", items=items, nav="chat")
 
 
+STAFF_FILE = re.compile(r"^admin/chat/[0-9a-f]{32}\.(jpg|png|webp|pdf)$")
+
+
+def _attachment(m, mid):
+    """Build the download link ourselves; a member-supplied path is trusted only inside their own folder."""
+    path = m.get("file_path")
+    if not path:
+        return None
+    ok = bool(STAFF_FILE.match(path)) if m["sender"] == "staff" else bool(re.fullmatch(re.escape(mid) + r"/[\w\-.]{1,100}", path))
+    if not ok:
+        return None
+    name = (m.get("file_name") or "ফাইল")[:120]
+    return {"url": db().public_url(path), "name": name, "image": m.get("file_kind") == "image"}
+
+
+def _clean_name(n):
+    n = re.sub(r"[\x00-\x1f]", "", (n or "").replace("\\", "/").split("/")[-1]).strip()
+    return n[:80] or "ফাইল"
+
+
 @bp.route("/chat/<mid>", methods=["GET", "POST"])
 @sec.login_required
 def chat_thread(mid):
     mid = uid_or_404(mid)
     if request.method == "POST":
         body = request.form.get("body", "").strip()
-        if not body or len(body) > 2000:
-            flash("বার্তা লিখুন (সর্বোচ্চ ২০০০ অক্ষর)।", "err")
-        else:
-            db().insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_name": g.staff["name"], "body": body})
-            log("chat.reply", mid)
+        fs = request.files.get("file")
+        has_file = bool(fs and fs.filename)
+        if len(body) > 2000 or not (body or has_file):
+            flash("বার্তা লিখুন বা ফাইল দিন (লেখা সর্বোচ্চ ২০০০ অক্ষর)।", "err")
+            return redirect(url_for("admin.chat_thread", mid=mid))
+        row = {"member_id": mid, "sender": "staff", "staff_name": g.staff["name"], "body": body}
+        if has_file:
+            try:
+                url = store_upload(db(), "media", "admin/chat", fs, FILE_TYPES)
+            except ValueError as e:
+                flash(str(e), "err")
+                return redirect(url_for("admin.chat_thread", mid=mid))
+            path = db().path_from_url(url)
+            is_img = path.rsplit(".", 1)[-1] in IMAGE_TYPES
+            row.update(file_path=path, file_name=_clean_name(fs.filename), file_kind="image" if is_img else "file")
+            row["body"] = body or ("📎 ছবি" if is_img else "📎 ফাইল")
+        db().insert("chat_messages", row)
+        log("chat.reply", mid)
         return redirect(url_for("admin.chat_thread", mid=mid))
     msgs = db().select("chat_messages", {"member_id": f"eq.{mid}"}, order="created_at.asc", limit=300)
     if not msgs:
         abort(404)
     db().update("chat_messages", {"member_id": mid, "sender": "member", "seen": False}, {"seen": True})
+    for m in msgs:
+        m["att"] = _attachment(m, mid)
+        if m["att"] and m["body"].startswith("📎"):
+            m["body"] = ""
     return render_template("chat_thread.html", msgs=msgs, mid=mid, name=_member_names([mid]).get(mid, "—"), nav="chat")

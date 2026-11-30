@@ -77,6 +77,9 @@ class Supabase:
         if paths:
             self._call("DELETE", f"/storage/v1/object/{self.bucket}", json={"prefixes": list(paths)})
 
+    def public_url(self, path):
+        return f"{self.url}/storage/v1/object/public/{self.bucket}/{path}"
+
     def path_from_url(self, url):
         marker = f"/storage/v1/object/public/{self.bucket}/"
         return url.split(marker, 1)[1] if isinstance(url, str) and marker in url else None

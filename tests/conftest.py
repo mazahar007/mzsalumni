@@ -97,6 +97,9 @@ class FakeDb:
         for p in paths:
             self.files.pop(p, None)
 
+    def public_url(self, path):
+        return f"https://x.supabase.co/storage/v1/object/public/media/{path}"
+
     def path_from_url(self, url):
         m = "/storage/v1/object/public/media/"
         return url.split(m, 1)[1] if isinstance(url, str) and m in url else None

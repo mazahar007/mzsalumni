@@ -291,6 +291,10 @@ create table if not exists public.chat_messages (
   seen boolean not null default false,          -- member messages: read by the committee
   created_at timestamptz not null default now()
 );
+-- attachments: only the storage path is kept (the panel and the site build the link themselves)
+alter table public.chat_messages add column if not exists file_path text check (file_path is null or char_length(file_path) <= 200);
+alter table public.chat_messages add column if not exists file_name text check (file_name is null or char_length(file_name) <= 120);
+alter table public.chat_messages add column if not exists file_kind text check (file_kind is null or file_kind in ('image', 'file'));
 create index if not exists chat_member_time on public.chat_messages (member_id, created_at);
 alter table public.chat_messages enable row level security;
 drop policy if exists "chat: member reads own" on public.chat_messages;
@@ -299,7 +303,7 @@ drop policy if exists "chat: member writes own" on public.chat_messages;
 create policy "chat: member writes own" on public.chat_messages for insert to authenticated with check (member_id = auth.uid() and sender = 'member');
 revoke all on public.chat_messages from anon, authenticated;
 grant select on public.chat_messages to authenticated;
-grant insert (member_id, sender, body) on public.chat_messages to authenticated;
+grant insert (member_id, sender, body, file_path, file_name, file_kind) on public.chat_messages to authenticated;
 
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
