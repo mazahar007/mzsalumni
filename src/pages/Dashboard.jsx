@@ -204,7 +204,7 @@ export default function Dashboard() {
             <div className="me"><div className="avatar" style={{ backgroundImage: pic }}></div><div><b>{me.name || 'আপনার নাম'}</b><small>{me.batch ? 'ব্যাচ ' + bn(me.batch) : ''}</small><br /><span className={statusCls}>{chip}</span></div></div>
             <div className="ring"><svg viewBox="0 0 80 80"><circle className="bgc" cx="40" cy="40" r="36" /><circle className="fgc" cx="40" cy="40" r="36" style={{ strokeDashoffset: 226 - 226 * prog.pct / 100 }} /></svg><div><b>{bn(prog.pct)}%</b><small>প্রোফাইল সম্পূর্ণ</small></div></div>
             <ul className="tabs">{TABS.map(([k, l]) => <li key={k}><button className={tab === k ? 'on' : ''} aria-controls={'t-' + k} onClick={() => setTab(k)}>{l}<span className="ok">{prog.per[k]}</span></button></li>)}</ul>
-            <div className="links"><TLink to="/profile/me">আমার প্রোফাইল দেখুন →</TLink><TLink to="/chat">কমিটিকে বার্তা →</TLink><TLink to="/directory">ডিরেক্টরিতে যান →</TLink><a href="#logout" onClick={logout}>লগআউট</a></div>
+            <div className="links"><TLink to="/profile/me">আমার প্রোফাইল দেখুন →</TLink><TLink to="/chat">লাইভ চ্যাট →</TLink><TLink to="/directory">ডিরেক্টরিতে যান →</TLink><a href="#logout" onClick={logout}>লগআউট</a></div>
           </Reveal>
 
           <Reveal as="section" className="panel">

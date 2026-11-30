@@ -23,7 +23,7 @@ export default function Chat() {
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [msgs && msgs.length]);
 
   const send = async e => {
-    e.preventDefault(); const body = text.trim(); if (!body || busy) return;
+    if (e.preventDefault) e.preventDefault(); const body = text.trim(); if (!body || busy) return;
     setBusy(true); setErr('');
     const { error } = await sb.from('chat_messages').insert({ member_id: user.id, sender: 'member', body });
     setBusy(false);
@@ -31,20 +31,25 @@ export default function Chat() {
     setText(''); load();
   };
   return (
-    <Page name="chat" title="কমিটিকে বার্তা">
+    <Page name="chat" title="লাইভ চ্যাট">
       <main className="wrapc">
-        <p><TLink to="/dashboard">← ড্যাশবোর্ড</TLink></p>
-        <h1>কমিটিকে বার্তা</h1>
-        <p className="note">আপনার প্রশ্ন বা সমস্যা লিখুন। কমিটির সদস্যরা এখানেই উত্তর দেবেন। শুধু আপনি আর কমিটি এটা দেখতে পায়।</p>
-        <div className="log" ref={log} aria-live="polite">
-          {msgs === null ? <p className="empty">লোড হচ্ছে…</p> : !msgs.length ? <p className="empty">এখনো কোনো বার্তা নেই। নিচে লিখে শুরু করুন।</p>
-            : msgs.map(m => <div key={m.id} className={'bub ' + (m.sender === 'member' ? 'me' : 'them')}><small>{m.sender === 'member' ? 'আপনি' : (m.staff_name || 'কমিটি')} · {fmt(m.created_at)}</small>{m.body}</div>)}
-        </div>
-        <form className="send" onSubmit={send}>
-          <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} placeholder="আপনার বার্তা…" aria-label="বার্তা" onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(e); }} />
-          <button className="btn" disabled={busy || !text.trim()}>পাঠান</button>
-        </form>
-        {err && <p style={{ color: 'var(--brick)', marginTop: 8 }}>{err}</p>}
+        <TLink className="back" to="/dashboard">← ড্যাশবোর্ড</TLink>
+        <h1 className="ctitle">লাইভ চ্যাট</h1>
+        <p className="note">কমিটির সাথে সরাসরি আলাপ করুন। শুধু আপনি আর কমিটি এই কথোপকথন দেখতে পায়।</p>
+        <section className="win">
+          <div className="head"><div className="av">১৮৫৩</div><div><b>অ্যালামনাই কমিটি</b><small>সাধারণত কয়েক ঘণ্টার মধ্যে উত্তর দেন</small></div></div>
+          <div className="log" ref={log} aria-live="polite">
+            {msgs === null ? <p className="empty">লোড হচ্ছে…</p> : !msgs.length
+              ? <p className="empty"><i>💬</i>আলাপ শুরু করুন! প্রশ্ন, সমস্যা বা পরামর্শ, যা খুশি লিখুন।</p>
+              : msgs.map(m => <div key={m.id} className={'bub ' + (m.sender === 'member' ? 'me' : 'them')}><small>{m.sender === 'member' ? 'আপনি' : (m.staff_name || 'কমিটি')} · {fmt(m.created_at)}</small>{m.body}</div>)}
+          </div>
+          {err && <p className="err">{err}</p>}
+          <form className="send" onSubmit={send}>
+            <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={1} placeholder="এখানে লিখুন…" aria-label="বার্তা" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) send(e); }} />
+            <button disabled={busy || !text.trim()} aria-label="পাঠান"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" /></svg></button>
+          </form>
+          <p className="hint">Enter চাপলে পাঠাবে, নতুন লাইনে যেতে Shift+Enter।</p>
+        </section>
       </main>
     </Page>
   );
