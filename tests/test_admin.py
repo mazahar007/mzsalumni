@@ -422,21 +422,10 @@ def test_seed_includes_faq_and_plans(super_client, db):
     assert {"faq", "plan", "notice"} <= kinds and all(r["published"] is False for r in db.t["site_content"])
 
 
-def test_group_chat_admin(admin_client, db):
-    u = "99999999-9999-4999-8999-999999999999"
-    db.t["profiles"].append({"id": u, "status": "approved", "draft": {"name": "রহিম"}, "published": {"name": "রহিম", "batch": 2006}})
-    db.insert("group_messages", {"batch": 2006, "member_id": u, "body": "সবাইকে সালাম", "file_path": f"{u}/a.jpg", "file_name": "a.jpg", "file_kind": "image"})
-    db.insert("group_messages", {"batch": 2006, "member_id": u, "body": "bad", "file_path": "somebody-else/x.jpg", "file_name": "x", "file_kind": "image"})
-    db.insert("group_messages", {"batch": 1999, "member_id": u, "body": "অন্য ব্যাচ"})
-    assert "2006" in admin_client.get("/admin/groups").get_data(as_text=True)
-    page = "/admin/groups/2006"
-    html = admin_client.get(page).get_data(as_text=True)
-    assert "রহিম" in html and "সবাইকে সালাম" in html and f"{u}/a.jpg" in html and "somebody-else" not in html and "অন্য ব্যাচ" not in html
-    post(admin_client, page, {"body": "কমিটির ঘোষণা"}, page=page)
-    last = db.t["group_messages"][-1]
-    assert last["member_id"] is None and last["staff_name"] == "এডমিন" and last["batch"] == 2006
-    assert "কমিটি" in admin_client.get(page).get_data(as_text=True)
-    mid = db.t["group_messages"][0]["id"]
-    post(admin_client, f"/admin/groups/msg/{mid}/delete", page=page)
-    assert all(m["id"] != mid for m in db.t["group_messages"])
-    assert admin_client.get("/admin/groups/1800").status_code == 404
+def test_admins_cannot_reach_batch_group_chats(admin_client, super_client, db):
+    db.insert("group_messages", {"batch": 2006, "member_id": "99999999-9999-4999-8999-999999999999", "body": "গোপন আড্ডা"})
+    for cl in (admin_client, super_client):
+        for url in ("/admin/groups", "/admin/groups/2006", "/admin/chat/group", "/admin/groups/msg/x/delete"):
+            assert cl.get(url).status_code == 404
+        assert "গোপন আড্ডা" not in cl.get("/admin/").get_data(as_text=True)
+        assert "গ্রুপ" not in cl.get("/admin/").get_data(as_text=True)

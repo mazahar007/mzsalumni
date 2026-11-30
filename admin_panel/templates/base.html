@@ -8,22 +8,28 @@
 <aside class="side">
   <a class="brand" href="{{ url_for('admin.index') }}"><i>১৮৫৩</i>অ্যাডমিন প্যানেল</a>
   <nav>
-    {% macro item(key, href, label, n=0) %}<a href="{{ href }}" class="{{ 'on' if nav == key }}">{{ label }}{% if n %}<span class="badge">{{ n }}</span>{% endif %}</a>{% endmacro %}
+    {% macro item(key, href, label) %}<a href="{{ href }}" class="{{ 'on' if nav == key }}">{{ label }}</a>{% endmacro %}
+    {% macro grp(title, keys) %}<details class="grp" {{ 'open' if nav in keys }}><summary>{{ title }}</summary><div class="sub">{{ caller() }}</div></details>{% endmacro %}
     {{ item('home', url_for('admin.index'), 'ড্যাশবোর্ড') }}
-    <small>অনুমোদন</small>
-    {{ item('profiles', url_for('admin.profiles'), 'সদস্য প্রোফাইল') }}
-    {{ item('photos', url_for('admin.photos'), 'গ্যালারির ছবি') }}
-    {{ item('members', url_for('admin.members'), 'সদস্য অ্যাকাউন্ট') }}
-    {{ item('chat', url_for('admin.chat_list'), 'লাইভ চ্যাট') }}
-    {{ item('groups', url_for('admin.groups'), 'ব্যাচ গ্রুপ চ্যাট') }}
-    {{ item('messages', url_for('admin.messages'), 'বার্তা ও আবেদন') }}
-    <small>প্রকাশ করুন</small>
-    {% for key, k in KINDS.items() %}{{ item(key, url_for('admin.content_list', kind=key), k.plural) }}{% endfor %}
+    {% call grp('অনুমোদন', ['profiles','photos','members','chat','messages']) %}
+      {{ item('profiles', url_for('admin.profiles'), 'সদস্য প্রোফাইল') }}
+      {{ item('photos', url_for('admin.photos'), 'গ্যালারির ছবি') }}
+      {{ item('members', url_for('admin.members'), 'সদস্য অ্যাকাউন্ট') }}
+      {{ item('chat', url_for('admin.chat_list'), 'লাইভ চ্যাট') }}
+      {{ item('messages', url_for('admin.messages'), 'বার্তা ও আবেদন') }}
+    {% endcall %}
+    {% call grp('প্রকাশ করুন', KINDS.keys()|list) %}
+      {% for key, k in KINDS.items() %}{{ item(key, url_for('admin.content_list', kind=key), k.plural) }}{% endfor %}
+    {% endcall %}
     {% if staff.role == 'super_admin' %}
-    <small>সুপার এডমিন</small>
-    {{ item('staff', url_for('admin.staff_list'), 'এডমিন তালিকা') }}
-    {{ item('settings', url_for('admin.settings'), 'সেটিংস') }}
-    {{ item('audit', url_for('admin.audit'), 'কাজের লগ') }}
+    {% call grp('সুপার এডমিন', ['staff','audit']) %}
+      {{ item('staff', url_for('admin.staff_list'), 'এডমিন তালিকা') }}
+      {{ item('audit', url_for('admin.audit'), 'কাজের লগ') }}
+    {% endcall %}
+    {% call grp('সেটিংস', ['settings']) %}
+      {{ item('settings', url_for('admin.settings'), 'যোগাযোগ ও তহবিল') }}
+      <a href="{{ url_for('admin.settings') }}#seed">নমুনা তথ্য বসান</a>
+    {% endcall %}
     {% endif %}
   </nav>
   <div class="me"><b>{{ staff.name }}</b><br><span class="small">{{ 'সুপার এডমিন' if staff.role == 'super_admin' else 'এডমিন' }}</span><br>
