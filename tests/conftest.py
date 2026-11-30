@@ -17,7 +17,7 @@ class FakeDb:
 
     def __init__(self):
         self.t = {k: [] for k in ("staff", "profiles", "photos", "site_content", "site_settings", "contact_messages",
-                                  "scholarship_applications", "audit_log", "public_profiles", "event_registrations", "chat_messages")}
+                                  "scholarship_applications", "audit_log", "public_profiles", "event_registrations", "chat_messages", "group_messages")}
         self.files, self.users, self.banned, self.seq = {}, [], set(), itertools.count(1)
 
     # --- filters

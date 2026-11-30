@@ -316,6 +316,43 @@ alter table public.site_content add constraint site_content_kind_check
   check (kind in ('notice', 'event', 'report', 'committee', 'leader', 'history', 'recipient', 'faq', 'plan'));
 
 -- =====================================================================
+--  PART 5 — batch group chat: an approved member sees and writes only in the group of THEIR batch
+-- =====================================================================
+-- the batch comes from the committee-approved copy of the profile (members cannot edit that copy)
+create or replace function public.my_batch() returns int
+language sql stable security definer set search_path = public as $$
+  select case when (published->>'batch') ~ '^[0-9]{4}$' then (published->>'batch')::int end
+  from public.profiles where id = auth.uid() and status = 'approved' and published is not null;
+$$;
+grant execute on function public.my_batch() to authenticated;
+
+create table if not exists public.group_messages (
+  id uuid primary key default gen_random_uuid(),
+  batch int not null check (batch between 1940 and 2100),
+  member_id uuid references auth.users (id) on delete cascade,       -- null = posted by the committee
+  staff_name text,
+  body text not null check (char_length(body) between 1 and 2000),
+  file_path text check (file_path is null or char_length(file_path) <= 200),
+  file_name text check (file_name is null or char_length(file_name) <= 120),
+  file_kind text check (file_kind is null or file_kind in ('image', 'file')),
+  created_at timestamptz not null default now(),
+  check (member_id is not null or staff_name is not null)
+);
+create index if not exists group_batch_time on public.group_messages (batch, created_at);
+alter table public.group_messages enable row level security;
+drop policy if exists "group: read own batch" on public.group_messages;
+create policy "group: read own batch" on public.group_messages for select to authenticated using (batch = public.my_batch());
+drop policy if exists "group: write own batch" on public.group_messages;
+create policy "group: write own batch" on public.group_messages for insert to authenticated
+  with check (batch = public.my_batch() and member_id = auth.uid() and staff_name is null);
+revoke all on public.group_messages from anon, authenticated;
+grant select on public.group_messages to authenticated;
+grant insert (batch, member_id, body, file_path, file_name, file_kind) on public.group_messages to authenticated;
+
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+-- =====================================================================
 --  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).
 --  Nothing has to be inserted by hand any more.
 -- =====================================================================

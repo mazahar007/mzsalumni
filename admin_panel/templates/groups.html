@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}ব্যাচ গ্রুপ চ্যাট{% endblock %}
+{% block body %}<h1>ব্যাচ গ্রুপ চ্যাট</h1><p class="muted">অনুমোদিত সদস্যরা শুধু নিজের ব্যাচের গ্রুপে লিখতে পারেন। এখানে সব ব্যাচ দেখা, কমিটির পক্ষে লেখা ও অনুপযুক্ত বার্তা মোছা যায়।</p>
+<form method="get" class="row" style="margin:12px 0" onsubmit="return false"><input type="number" id="go" placeholder="ব্যাচ (যেমন ২০০৬ → 2006)" min="1940" max="2100" style="max-width:240px"><a class="btn small" id="gob" href="#">খুলুন</a></form>
+<table><tr><th>ব্যাচ</th><th>বার্তা</th><th>শেষ বার্তা</th><th></th></tr>
+{% for b in items %}<tr><td><b>{{ b.batch }}</b></td><td>{{ b.n }}</td><td class="muted">{{ b.last.body[:70] }}</td><td><a class="btn small" href="{{ url_for('admin.group_thread', batch=b.batch) }}">খুলুন</a></td></tr>{% else %}<tr><td colspan="4" class="muted">এখনো কোনো গ্রুপে বার্তা নেই।</td></tr>{% endfor %}</table>
+<script nonce="{{ nonce }}">document.getElementById('gob').addEventListener('click', function (e) { e.preventDefault(); var v = document.getElementById('go').value; if (/^\d{4}$/.test(v)) location.href = '/admin/groups/' + v; });</script>{% endblock %}

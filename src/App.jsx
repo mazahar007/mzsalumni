@@ -20,6 +20,7 @@ const Register = page(() => import('./pages/Register.jsx'));
 const Login = page(() => import('./pages/Login.jsx'));
 const Dashboard = page(() => import('./pages/Dashboard.jsx'));
 const Chat = page(() => import('./pages/Chat.jsx'));
+const Group = page(() => import('./pages/Group.jsx'));
 const Profile = page(() => import('./pages/Profile.jsx'));
 const NotFound = page(() => import('./pages/NotFound.jsx'));
 
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="login" element={<Login />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="chat" element={<Chat />} />
+          <Route path="group" element={<Group />} />
           <Route path="profile/:id" element={<Profile />} />
           <Route path="*" element={<NotFound />} />
         </Route>

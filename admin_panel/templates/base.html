@@ -15,6 +15,7 @@
     {{ item('photos', url_for('admin.photos'), 'গ্যালারির ছবি') }}
     {{ item('members', url_for('admin.members'), 'সদস্য অ্যাকাউন্ট') }}
     {{ item('chat', url_for('admin.chat_list'), 'লাইভ চ্যাট') }}
+    {{ item('groups', url_for('admin.groups'), 'ব্যাচ গ্রুপ চ্যাট') }}
     {{ item('messages', url_for('admin.messages'), 'বার্তা ও আবেদন') }}
     <small>প্রকাশ করুন</small>
     {% for key, k in KINDS.items() %}{{ item(key, url_for('admin.content_list', kind=key), k.plural) }}{% endfor %}

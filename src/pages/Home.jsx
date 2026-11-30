@@ -360,7 +360,7 @@ export default function Home() {
           <Explore />
         </section>
 
-        <section className="wrap sec" style={{ paddingTop: 0 }}>
+        <section className="wrap sec" style={{ paddingTop: 'clamp(48px,7vw,96px)' }}>
           <div className="duo">
             <div>
               <Reveal className="eyebrow">নোটিশ</Reveal><Split className="title">সর্বশেষ ঘোষণা</Split>
@@ -369,7 +369,7 @@ export default function Home() {
                 : <p style={{ color: 'var(--muted)' }}>এখনো কোনো নোটিশ দেওয়া হয়নি।</p>}</div>
               <Reveal as="p" style={{ marginTop: 20 }}><TLink className="btn ghost" to="/notice">সব নোটিশ দেখুন →</TLink></Reveal>
             </div>
-            <Teaser ev={upcoming[0]} />
+            <div><div className="eyebrow" aria-hidden="true" style={{ visibility: 'hidden' }}>·</div><Teaser ev={upcoming[0]} /></div>
           </div>
         </section>
 
