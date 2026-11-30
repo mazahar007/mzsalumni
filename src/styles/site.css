@@ -263,3 +263,6 @@ a.tb-item:hover,.tb-link:hover{color:#fff;text-decoration:underline}
 @media (min-width:1281px){ .nav > .menu{flex:0 1 auto;justify-content:flex-end;margin-left:auto} }
 .topbar .tb-cta{padding:4px 14px;border-radius:999px}
 .topbar{padding-top:calc(5px + env(safe-area-inset-top,0px));padding-bottom:5px}
+
+/* dashboard: the top bar keeps only the brand; the site menu lives in the left column */
+.nav.compact .menu,.nav.compact .burger{display:none}

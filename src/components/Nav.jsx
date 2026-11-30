@@ -26,6 +26,8 @@ export default function Nav({ wait }) {
   // classes are toggled directly (the home hero and the scroll-tuck also change them)
   useLayoutEffect(() => { const n = navRef.current; n.classList.toggle('wait', !!wait); n.classList.toggle('hidden-top', !!wait); if (!wait) n.classList.remove('tuck'); }, [wait]);
   useEffect(() => { navRef.current.classList.toggle('menu-open', open); }, [open]);
+  // the member dashboard shows the site menu in its own left column instead
+  useLayoutEffect(() => { navRef.current.classList.toggle('compact', pathname === '/dashboard'); }, [pathname]);
   // close the mobile menu / dropdown when the route changes
   useEffect(() => { setOpen(false); setSub(null); }, [pathname]);
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [open]);
