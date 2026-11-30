@@ -81,7 +81,7 @@ export default function Events() {
         <section className="wrap sec">
           <Reveal className="eyebrow">আসন্ন</Reveal><Split className="title">আসন্ন ইভেন্ট</Split>
           {up.length ? <div className="events" style={{ marginTop: 26 }}>{up.map(e => { const d = dateParts(e.date); return (
-            <Reveal as="article" className="event" key={e.id}><time>{d.d}<small>{d.m}</small></time><div><h3>{e.title}</h3><p>{e.place}</p><Register ev={e} /></div><span className="go">→</span></Reveal>); })}</div> : <Empty>এখন কোনো আসন্ন ইভেন্ট নেই।</Empty>}
+            <Reveal as="article" className="event" key={e.id}><time>{d.d}<small>{d.m}</small></time><div>{e.photo && <img className="evimg" src={e.photo} alt="" loading="lazy" />}<h3>{e.title}</h3><p>{e.place}</p><Register ev={e} /></div><span className="go">→</span></Reveal>); })}</div> : <Empty>এখন কোনো আসন্ন ইভেন্ট নেই।</Empty>}
         </section>
         {past.length > 0 && <section className="sec" style={{ paddingTop: 0 }}>
           <div className="wrap"><Reveal className="eyebrow">বিগত</Reveal><Split className="title">বিগত ইভেন্ট</Split><Reveal as="p" className="lead" style={{ marginBottom: 22 }}>পাশে টেনে দেখুন।</Reveal></div>

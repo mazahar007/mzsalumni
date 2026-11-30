@@ -401,3 +401,22 @@ def test_chat_attachments_both_ways(admin_client, db):
     post(admin_client, thread, {"body": ""}, page=thread, content_type="multipart/form-data")
     post(admin_client, thread, {"body": "x", "file": (io.BytesIO(b"<html>"), "a.png")}, page=thread, content_type="multipart/form-data")
     assert len(db.t["chat_messages"]) == n
+
+
+def test_faq_and_plan_content(admin_client, db):
+    page = "/admin/content/faq/new"
+    assert post(admin_client, page, {"q": "", "a": "x"}, page=page).status_code == 400
+    assert post(admin_client, page, {"q": "ফি কত?", "a": "ফি ০ টাকা।", "published": "on"}, page=page).status_code == 302
+    page = "/admin/content/plan/new"
+    r = post(admin_client, page, {"name": "আজীবন", "fee": "১০,০০০", "per": "একবার", "perks": "সনদ\nবিশেষ আসন", "featured": "on", "published": "on"}, page=page)
+    assert r.status_code == 302
+    plan = [x for x in db.t["site_content"] if x["kind"] == "plan"][0]
+    assert plan["data"]["featured"] is True and plan["data"]["perks"] == "সনদ\nবিশেষ আসন"
+    html = admin_client.get("/admin/content/plan").get_data(as_text=True)
+    assert "আজীবন" in html and "১০,০০০" in html
+
+
+def test_seed_includes_faq_and_plans(super_client, db):
+    post(super_client, "/admin/settings/seed", page="/admin/settings")
+    kinds = {r["kind"] for r in db.t["site_content"]}
+    assert {"faq", "plan", "notice"} <= kinds and all(r["published"] is False for r in db.t["site_content"])

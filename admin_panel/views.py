@@ -488,8 +488,7 @@ def settings():
         url = lambda v: v.strip() if re.fullmatch(r"(https?://[^\s]{3,300})?", v.strip()) else ""   # noqa: E731
         new = {"contact": {"email": f.get("email", "").strip()[:120], "phone": f.get("phone", "").strip()[:40], "address": f.get("address", "").strip()[:300],
                            "facebook": url(f.get("facebook", "")), "youtube": url(f.get("youtube", ""))},
-               "fund": {"goal": num(f.get("goal")), "raised": num(f.get("raised"))},
-               "membership": {k: f.get(k, "").strip()[:20] for k in ("general", "life", "donor")}}
+               "fund": {"goal": num(f.get("goal")), "raised": num(f.get("raised"))}}
         for key, val in new.items():
             d.upsert("site_settings", {"key": key, "value": val, "updated_at": sec.iso(sec.now())}, "key")
         log("settings.update")

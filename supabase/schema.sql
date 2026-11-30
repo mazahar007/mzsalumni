@@ -184,7 +184,7 @@ revoke all on public.staff from anon, authenticated;            -- no policies: 
 -- kind: notice | event | report | committee | leader | history | recipient   (fields live in data)
 create table if not exists public.site_content (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('notice', 'event', 'report', 'committee', 'leader', 'history', 'recipient')),
+  kind text not null check (kind in ('notice', 'event', 'report', 'committee', 'leader', 'history', 'recipient', 'faq', 'plan')),
   data jsonb not null default '{}'::jsonb,
   sort int not null default 0,
   published boolean not null default true,
@@ -307,6 +307,13 @@ grant insert (member_id, sender, body, file_path, file_name, file_kind) on publi
 
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
+
+-- =====================================================================
+--  PART 4 — FAQ and membership plans are managed from the admin panel too
+-- =====================================================================
+alter table public.site_content drop constraint if exists site_content_kind_check;
+alter table public.site_content add constraint site_content_kind_check
+  check (kind in ('notice', 'event', 'report', 'committee', 'leader', 'history', 'recipient', 'faq', 'plan'));
 
 -- =====================================================================
 --  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).

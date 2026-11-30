@@ -257,7 +257,7 @@ function Teaser({ ev }) {
   const s = ev ? Math.max(0, Math.floor((new Date(ev.date) - now) / 1000)) : 0;
   const v = [['দিন', Math.floor(s / 86400)], ['ঘণ্টা', Math.floor(s % 86400 / 3600)], ['মিনিট', Math.floor(s % 3600 / 60)], ['সেকেন্ড', s % 60]];
   return (
-    <Reveal variant="zoom" className="teaser">
+    <Reveal variant="zoom" className="teaser" style={ev && ev.photo ? { background: `linear-gradient(180deg, rgba(17,8,7,.45) 0%, rgba(17,8,7,.9) 70%), url("${ev.photo}") center/cover` } : undefined}>
       <div className="eyebrow">পরবর্তী ইভেন্ট</div>
       {ev ? <>
         <h3>{ev.title}</h3><p style={{ color: 'var(--on-night-muted)' }}>{ev.place}</p>

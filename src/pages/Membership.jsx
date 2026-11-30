@@ -3,11 +3,11 @@ import './Membership.css';
 import Page from '../components/Page.jsx';
 import { PageHero, Reveal, Split } from '../components/Fx.jsx';
 import { TLink } from '../components/Bits.jsx';
-import { useSettings } from '../lib/content.js';
+import { useContent } from '../lib/content.js';
 import { MEMBERSHIP_PLANS } from '../data/constants.js';
 import { bn } from '../lib/util.js';
 
-const FAQ = [['কারা সদস্য হতে পারবেন?', 'ময়মনসিংহ জিলা স্কুলের যেকোনো প্রাক্তন শিক্ষার্থী, যিনি এই স্কুল থেকে এসএসসি বা সমমানের পরীক্ষা দিয়েছেন বা কিছুদিন পড়েছেন।'],
+const DEFAULT_FAQ = [['কারা সদস্য হতে পারবেন?', 'ময়মনসিংহ জিলা স্কুলের যেকোনো প্রাক্তন শিক্ষার্থী, যিনি এই স্কুল থেকে এসএসসি বা সমমানের পরীক্ষা দিয়েছেন বা কিছুদিন পড়েছেন।'],
   ['ফি কীভাবে দেব?', 'অনলাইন পেমেন্ট (bKash বা কার্ড) চালু হলে ড্যাশবোর্ড থেকেই দেওয়া যাবে। ততদিন অ্যালামনাই অফিসে যোগাযোগ করুন।'],
   ['সদস্যপদ কতদিনে নিশ্চিত হয়?', 'ফি জমা ও তথ্য যাচাইয়ের পর কমিটি সাধারণত কয়েক দিনের মধ্যে নিশ্চিত করে।'],
   ['আমার তথ্য কি সবাই দেখতে পাবে?', 'নাম, ব্যাচ, পেশা ও শহর ডিরেক্টরিতে দেখা যায়। ফোন ও ইমেইল দেখাবে কিনা আপনি ড্যাশবোর্ড থেকে ঠিক করবেন।']];
@@ -25,13 +25,15 @@ function Plan({ m }) {
 }
 
 export default function Membership() {
-  const { settings } = useSettings(), fees = settings.membership || {};
+  const { items: planRows } = useContent('plan'), { items: faqRows } = useContent('faq');
+  const plans = planRows.length ? planRows.map(p => ({ key: p.id, name: p.name, fee: p.fee ? bn(p.fee) : '০', per: p.per, featured: !!p.featured, perks: String(p.perks || '').split('\n').map(x => x.trim()).filter(Boolean) })) : MEMBERSHIP_PLANS;
+  const FAQ = faqRows.length ? faqRows.map(f => [f.q, f.a]) : DEFAULT_FAQ;
   const [open, setOpen] = useState(-1);
   return (
     <Page name="membership" title="সদস্যপদ">
       <PageHero crumb="সদস্যপদ" title="অ্যালামনাই পরিবারে যোগ দিন">সদস্যপদের ধরন, ফি আর সুবিধা।</PageHero>
       <main>
-        <section className="wrap sec"><div className="plans">{MEMBERSHIP_PLANS.map(m => <Plan key={m.key} m={{ ...m, fee: fees[m.key] ? bn(fees[m.key]) : '০' }} />)}</div></section>
+        <section className="wrap sec"><div className="plans">{plans.map(m => <Plan key={m.key} m={m} />)}</div></section>
         <section className="wrap sec" style={{ paddingTop: 0 }}>
           <Reveal className="eyebrow">যেভাবে</Reveal><Split className="title">কীভাবে সদস্য হবেন</Split>
           <div className="steps">

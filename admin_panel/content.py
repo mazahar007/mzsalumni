@@ -25,7 +25,7 @@ KINDS = {
         F("title", "ইভেন্টের নাম", required=True, max=150),
         F("place", "স্থান", max=150),
         F("date", "তারিখ ও সময়", "datetime", required=True, help="তারিখ পেরিয়ে গেলে ইভেন্টটি আপনা থেকে \"বিগত\"-তে চলে যায়।"),
-        F("photo", "ছবি (ঐচ্ছিক)", "image", help="বিগত ইভেন্টের ছবি হিসেবে দেখাবে।")]},
+        F("photo", "ছবি (ঐচ্ছিক)", "image", help="হোমের \"পরবর্তী ইভেন্ট\" কার্ডে, ইভেন্ট তালিকায় আর বিগত ইভেন্টের ছবি হিসেবে দেখাবে। আড়াআড়ি ছবি ভালো।")]},
     "report": {"label": "প্রতিবেদন", "plural": "প্রতিবেদন", "fields": [
         F("title", "শিরোনাম", required=True, max=150),
         F("type", "ধরন", "select", required=True, options=REPORT_TYPES),
@@ -48,6 +48,15 @@ KINDS = {
         F("year", "সাল", "number", required=True),
         F("title", "শিরোনাম", required=True, max=120),
         F("text", "বিবরণ", "textarea", max=1500)]},
+    "faq": {"label": "প্রশ্ন-উত্তর", "plural": "সাধারণ জিজ্ঞাসা (FAQ)", "fields": [
+        F("q", "প্রশ্ন", required=True, max=200),
+        F("a", "উত্তর", "textarea", required=True, max=1500)]},
+    "plan": {"label": "সদস্যপদ", "plural": "সদস্যপদের ধরন ও ফি", "fields": [
+        F("name", "নাম (যেমন সাধারণ সদস্য)", required=True, max=60),
+        F("fee", "ফি (টাকা)", max=20, help="যেমন ৫০০ বা ১০,০০০ বা ৫০,০০০+। ফাঁকা রাখলে ০ দেখাবে।"),
+        F("per", "কত সময়ের জন্য", max=40, help="যেমন: প্রতি বছর, একবার"),
+        F("perks", "সুবিধাগুলো", "textarea", max=1000, help="প্রতি লাইনে একটা সুবিধা লিখুন।"),
+        F("featured", "বিশেষ (হাইলাইট) করুন", "checkbox")]},
     "recipient": {"label": "বৃত্তিপ্রাপ্ত", "plural": "বৃত্তিপ্রাপ্ত শিক্ষার্থী", "fields": [
         F("name", "নাম", required=True, max=80),
         F("cls", "শ্রেণি", max=40),
@@ -58,7 +67,7 @@ KINDS = {
 # default order in the list pages
 ORDER = {"notice": "sort.asc,created_at.desc", "event": "created_at.desc", "report": "sort.asc,created_at.desc",
          "committee": "sort.asc,created_at.asc", "leader": "sort.asc,created_at.desc", "history": "sort.asc,created_at.asc",
-         "recipient": "sort.asc,created_at.desc"}
+         "recipient": "sort.asc,created_at.desc", "faq": "sort.asc,created_at.asc", "plan": "sort.asc,created_at.asc"}
 
 
 def summary(kind, d):
@@ -69,7 +78,9 @@ def summary(kind, d):
             "committee": (g("name"), g("role")),
             "leader": (g("term"), f"{g('president', '')} / {g('secretary', '')}"),
             "history": (f"{g('year', '')} — {g('title', '')}", ""),
-            "recipient": (g("name"), f"{g('cls', '')} · {g('year', '')}")}[kind]
+            "recipient": (g("name"), f"{g('cls', '')} · {g('year', '')}"),
+            "faq": (g("q"), (g("a") or "")[:70]),
+            "plan": (g("name"), f"৳ {g('fee') or '০'} · {g('per', '')}")}[kind]
 
 
 def sniff(data):
