@@ -22,13 +22,11 @@
       {% for key, k in KINDS.items() %}{{ item(key, url_for('admin.content_list', kind=key), k.plural) }}{% endfor %}
     {% endcall %}
     {% if staff.role == 'super_admin' %}
-    {% call grp('সুপার এডমিন', ['staff','audit']) %}
+    {% call grp('সুপার এডমিন', ['staff','audit','settings']) %}
       {{ item('staff', url_for('admin.staff_list'), 'এডমিন তালিকা') }}
-      {{ item('audit', url_for('admin.audit'), 'কাজের লগ') }}
-    {% endcall %}
-    {% call grp('সেটিংস', ['settings']) %}
-      {{ item('settings', url_for('admin.settings'), 'যোগাযোগ ও তহবিল') }}
+      {{ item('settings', url_for('admin.settings'), 'সেটিংস (যোগাযোগ ও তহবিল)') }}
       <a href="{{ url_for('admin.settings') }}#seed">নমুনা তথ্য বসান</a>
+      {{ item('audit', url_for('admin.audit'), 'কাজের লগ') }}
     {% endcall %}
     {% endif %}
   </nav>
