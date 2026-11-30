@@ -34,7 +34,7 @@ export default function Contact() {
       <PageHero crumb="যোগাযোগ" title="যোগাযোগ করুন">প্রশ্ন, পরামর্শ বা পুরনো ছবি পাঠাতে আমাদের লিখুন।</PageHero>
       <main className="wrap" style={{ paddingBottom: 100 }}>
         <div className="cgrid">
-          <Reveal className="ccard"><div className="ic">{Ic.pin}</div><h3>ঠিকানা</h3><p>{c.address || <>ময়মনসিংহ জিলা স্কুল<br />ময়মনসিংহ, বাংলাদেশ</>}</p></Reveal>
+          <Reveal className="ccard"><div className="ic">{Ic.pin}</div><h3>ঠিকানা</h3><p>{c.address || <>ময়মনসিংহ জিলা স্কুল<br />ময়মনসিংহ, বাংলাদেশ</>}</p><a className="maplink" href={link} target="_blank" rel="noopener noreferrer">ম্যাপে দেখুন <span aria-hidden="true">↗</span></a></Reveal>
           <Reveal className="ccard"><div className="ic">{Ic.tel}</div><h3>ফোন</h3><p>{c.phone || 'শীঘ্রই যোগ হবে'}</p>{c.phone && <Copy text={c.phone} />}</Reveal>
           <Reveal className="ccard"><div className="ic">{Ic.mail}</div><h3>ইমেইল</h3><p>{c.email || 'শীঘ্রই যোগ হবে'}</p>{c.email && <Copy text={c.email} />}</Reveal>
         </div>
@@ -52,6 +52,7 @@ export default function Contact() {
             </Reveal>
           </div>
           <Reveal variant="zoom" className="mapwrap">
+            <div className="maphead"><div><small>আমাদের স্কুল</small><h3>স্কুলে আসার পথ</h3></div></div>
             <iframe className="mapframe" title="ম্যাপ — ময়মনসিংহ জিলা স্কুল" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen src={embed}></iframe>
             <div className="mapbar"><span>{c.address || 'ময়মনসিংহ জিলা স্কুল, ময়মনসিংহ'}</span><a className="btn" href={link} target="_blank" rel="noopener noreferrer">ম্যাপে খুলুন ↗</a></div>
           </Reveal>
