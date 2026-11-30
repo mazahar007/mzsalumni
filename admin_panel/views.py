@@ -498,15 +498,30 @@ def settings():
         f = request.form
         num = lambda v: int(v) if re.fullmatch(r"\d{1,10}", (v or "").strip()) else 0   # noqa: E731
         url = lambda v: v.strip() if re.fullmatch(r"(https?://[^\s]{3,300})?", v.strip()) else ""   # noqa: E731
+        old_photo = cur.get("contact", {}).get("photo", "")
+        photo = old_photo
+        if f.get("photo__remove") == "on":
+            photo = ""
+        fs = request.files.get("photo")
+        if fs and fs.filename:
+            try:
+                photo = store_upload(db(), "media", "admin/contact", fs, IMAGE_TYPES)
+            except ValueError as e:
+                flash(f"ছবি: {e} বাকি তথ্য সংরক্ষিত হয়েছে।", "warn")
         embed = _map_embed(f.get("map_embed", ""))
         link = f.get("map_link", "").strip()
         if f.get("map_embed", "").strip() and not embed:
             flash("ম্যাপ এমবেড ঠিক নয় — Google Maps → শেয়ার → \"Embed a map\" থেকে পাওয়া কোড বা src লিংক দিন। বাকি তথ্য সংরক্ষিত হয়েছে।", "warn")
-        new = {"contact": {"map_link": link if MAP_LINK.match(link) else "", "map_embed": embed, "email": f.get("email", "").strip()[:120], "phone": f.get("phone", "").strip()[:40], "address": f.get("address", "").strip()[:300],
+        new = {"contact": {"photo": photo, "map_link": link if MAP_LINK.match(link) else "", "map_embed": embed, "email": f.get("email", "").strip()[:120], "phone": f.get("phone", "").strip()[:40], "address": f.get("address", "").strip()[:300],
                            "facebook": url(f.get("facebook", "")), "youtube": url(f.get("youtube", ""))},
                "fund": {"goal": num(f.get("goal")), "raised": num(f.get("raised"))}}
         for key, val in new.items():
             d.upsert("site_settings", {"key": key, "value": val, "updated_at": sec.iso(sec.now())}, "key")
+        if old_photo and old_photo != photo:
+            try:
+                d.remove_files([x for x in [d.path_from_url(old_photo)] if x])
+            except DbError:
+                pass
         log("settings.update")
         flash("সেটিংস সংরক্ষিত হয়েছে।", "ok")
         return redirect(url_for("admin.settings"))

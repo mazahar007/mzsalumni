@@ -442,3 +442,22 @@ def test_map_settings_are_validated(super_client, db):
     assert c["map_link"] == "" and c["map_embed"] == ""
     post(super_client, "/admin/settings", {"map_link": "https://evil.example/maps", "goal": "0", "raised": "0"}, page="/admin/settings")
     assert {x["key"]: x["value"] for x in db.t["site_settings"]}["contact"]["map_link"] == ""
+
+
+def test_contact_photo_upload_replace_remove(super_client, db):
+    def save(extra, files=None):
+        data = {"goal": "0", "raised": "0", **extra, **(files or {})}
+        return post(super_client, "/admin/settings", data, page="/admin/settings", content_type="multipart/form-data")
+    contact = lambda: {x["key"]: x["value"] for x in db.t["site_settings"]}["contact"]
+    assert save({"photo": (io.BytesIO(PNG), "a.png")}).status_code == 302
+    first = contact()["photo"]
+    assert first.endswith(".png") and db.path_from_url(first) in db.files
+    save({"photo": (io.BytesIO(PNG + b"1"), "b.png")})
+    assert contact()["photo"] != first and db.path_from_url(first) not in db.files        # old file cleaned up
+    save({})                                                                              # no new file → kept
+    kept = contact()["photo"]
+    assert kept
+    save({"photo__remove": "on"})
+    assert contact()["photo"] == "" and not db.files
+    save({"photo": (io.BytesIO(b"<html>"), "x.png")})
+    assert contact()["photo"] == ""

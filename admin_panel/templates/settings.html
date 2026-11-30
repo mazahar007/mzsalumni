@@ -1,10 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}সেটিংস{% endblock %}
 {% block body %}<h1>সাইটের সেটিংস</h1>
-<div class="card"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="card"><form method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 <h2 style="margin-top:0">যোগাযোগ (উপরের বার ও যোগাযোগ পাতায় দেখায়)</h2>
 <div class="two"><div><label>ইমেইল</label><input type="text" name="email" value="{{ v.contact.email }}" maxlength="120"></div><div><label>ফোন</label><input type="text" name="phone" value="{{ v.contact.phone }}" maxlength="40"></div>
 <div><label>ফেসবুক পেজের লিংক</label><input type="url" name="facebook" value="{{ v.contact.facebook }}"></div><div><label>ইউটিউব চ্যানেলের লিংক</label><input type="url" name="youtube" value="{{ v.contact.youtube }}"></div></div>
+<label>যোগাযোগ পাতার ছবি (ম্যাপের ওপরে দেখায়)</label>
+{% if v.contact.photo %}<img class="pv" style="max-width:280px" src="{{ v.contact.photo }}" alt=""><label class="check"><input type="checkbox" name="photo__remove"> ছবি সরিয়ে ডিফল্ট (স্কুলের গেট) রাখুন</label>{% endif %}
+<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"><div class="help">স্কুলের একটা আড়াআড়ি ছবি দিন (JPG/PNG/WEBP, ৪ MB পর্যন্ত)। না দিলে স্কুলের গেটের ছবি দেখাবে।</div>
 <label>ঠিকানা</label><textarea name="address" style="min-height:70px" maxlength="300">{{ v.contact.address }}</textarea>
 <div class="help">ঠিকানা দিলে যোগাযোগ পাতায় সেই জায়গার গুগল ম্যাপ নিজে থেকে দেখাবে।</div>
 <div class="two"><div><label>গুগল ম্যাপের লিংক (বাটনের জন্য)</label><input type="url" name="map_link" value="{{ v.contact.map_link }}" placeholder="https://maps.app.goo.gl/…"><div class="help">Google Maps-এ জায়গাটা খুঁজে <b>শেয়ার → লিংক কপি</b>।</div></div></div>

@@ -52,7 +52,7 @@ export default function Contact() {
             </Reveal>
           </div>
           <Reveal variant="zoom" className="mapwrap">
-            <div className="maphead"><div><small>আমাদের স্কুল</small><h3>স্কুলে আসার পথ</h3></div></div>
+            <div className="maphead" style={c.photo ? { backgroundImage: `url("${c.photo}")` } : undefined}><div><small>আমাদের স্কুল</small><h3>স্কুলে আসার পথ</h3></div></div>
             <iframe className="mapframe" title="ম্যাপ — ময়মনসিংহ জিলা স্কুল" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen src={embed}></iframe>
             <div className="mapbar"><span>{c.address || 'ময়মনসিংহ জিলা স্কুল, ময়মনসিংহ'}</span><a className="btn" href={link} target="_blank" rel="noopener noreferrer">ম্যাপে খুলুন ↗</a></div>
           </Reveal>
