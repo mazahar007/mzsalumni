@@ -463,37 +463,44 @@ def test_contact_photo_upload_replace_remove(super_client, db):
     assert contact()["photo"] == ""
 
 
-def test_admin_can_unsend_chat_messages(admin_client, db):
+def _chat_fixture(admin_client, db):
     mid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    me = [s for s in db.t["staff"] if s["email"] == "ad@x.com"][0]
     db.t["profiles"].append({"id": mid, "status": "draft", "draft": {"name": "সদস্য"}, "submitted": None, "published": None})
-    a = db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "📎 ছবি", "file_path": f"{mid}/c.jpg", "file_name": "c.jpg", "file_kind": "image"})
-    b = db.insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_name": "এডমিন", "body": "উত্তর"})
+    member = db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "📎 ছবি", "file_path": f"{mid}/c.jpg", "file_name": "c.jpg", "file_kind": "image"})
+    mine = db.insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_id": me["id"], "staff_name": me["name"], "body": "আমার উত্তর", "file_path": "admin/chat/" + "a" * 32 + ".png", "file_name": "x.png", "file_kind": "image"})
+    other = db.insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_id": "00000000-0000-4000-8000-000000000000", "staff_name": "অন্য এডমিন", "body": "অন্যজনের উত্তর"})
+    legacy = db.insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_name": me["name"], "body": "পুরনো উত্তর"})      # written before staff_id existed
     db.files[f"{mid}/c.jpg"] = (b"x", "image/jpeg")
+    db.files["admin/chat/" + "a" * 32 + ".png"] = (b"x", "image/png")
+    return mid, member, mine, other, legacy
+
+
+def test_admin_selects_only_own_replies(admin_client, db):
+    mid, member, mine, other, legacy = _chat_fixture(admin_client, db)
+    html = admin_client.get(f"/admin/chat/{mid}").get_data(as_text=True)
+    assert html.count('name="ids"') == 2                                   # my reply + my legacy reply, nothing else
+    assert member["id"] not in html and other["id"] not in html and mine["id"] in html and legacy["id"] in html
+
+
+def test_admin_cannot_delete_members_or_other_admins_messages(admin_client, db):
+    mid, member, mine, other, legacy = _chat_fixture(admin_client, db)
     thread = f"/admin/chat/{mid}"
-    assert "মুছুন" in admin_client.get(thread).get_data(as_text=True)
-    r = post(admin_client, f"/admin/chat/msg/{a['id']}/delete", page=thread)
-    assert r.status_code == 302 and all(m["id"] != a["id"] for m in db.t["chat_messages"]) and f"{mid}/c.jpg" not in db.files
-    post(admin_client, f"/admin/chat/msg/{b['id']}/delete", page=thread)
-    assert not db.t["chat_messages"]
+    post(admin_client, thread + "/delete-selected", {"ids": [member["id"], other["id"], mine["id"]]}, page=thread)
+    left = {m["id"] for m in db.t["chat_messages"]}
+    assert member["id"] in left and other["id"] in left and mine["id"] not in left          # only my own went
+    assert post(admin_client, f"/admin/chat/msg/{member['id']}/delete", page=thread).status_code == 403
+    assert post(admin_client, f"/admin/chat/msg/{other['id']}/delete", page=thread).status_code == 403
+    assert post(admin_client, f"/admin/chat/msg/{legacy['id']}/delete", page=thread).status_code == 302
+    assert db.files.get(f"{mid}/c.jpg") and "admin/chat/" + "a" * 32 + ".png" not in db.files   # the member's file is untouched
     assert post(admin_client, "/admin/chat/msg/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/delete", page="/admin/").status_code == 404
-    assert admin_client.c.post(f"/admin/chat/msg/{a['id']}/delete", data={}).status_code == 400          # CSRF required
+    assert admin_client.c.post(f"/admin/chat/msg/{member['id']}/delete", data={}).status_code == 400   # CSRF required
 
 
-def test_admin_bulk_delete_chat_messages(admin_client, db):
-    mid = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-    other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+def test_reply_records_which_admin_wrote_it(admin_client, db):
+    mid = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
     db.t["profiles"].append({"id": mid, "status": "draft", "draft": {"name": "সদস্য"}, "submitted": None, "published": None})
-    ms = [db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": f"বার্তা {i}"}) for i in range(4)]
-    ms.append(db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "📎 ছবি", "file_path": f"{mid}/z.jpg", "file_name": "z", "file_kind": "image"}))
-    db.files[f"{mid}/z.jpg"] = (b"x", "image/jpeg")
-    foreign = db.insert("chat_messages", {"member_id": other, "sender": "member", "body": "অন্যজনের"})
-    thread = f"/admin/chat/{mid}"
-    html = admin_client.get(thread).get_data(as_text=True)
-    assert html.count('name="ids"') == 5
-    r = post(admin_client, thread + "/delete-selected", {"ids": [ms[0]["id"], ms[2]["id"], ms[4]["id"], foreign["id"], "not-an-id"]}, page=thread)
-    assert r.status_code == 302
-    left = [m["body"] for m in db.t["chat_messages"]]
-    assert "বার্তা 0" not in left and "বার্তা 2" not in left and "📎 ছবি" not in left       # selected ones are gone
-    assert "বার্তা 1" in left and "বার্তা 3" in left and "অন্যজনের" in left                  # others untouched, even a foreign id
-    assert f"{mid}/z.jpg" not in db.files
-    assert post(admin_client, thread + "/delete-selected", {}, page=thread).status_code == 302   # nothing selected → harmless
+    db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "প্রশ্ন"})
+    post(admin_client, f"/admin/chat/{mid}", {"body": "উত্তর"}, page=f"/admin/chat/{mid}")
+    last = db.t["chat_messages"][-1]
+    assert last["sender"] == "staff" and last["staff_id"] == [s for s in db.t["staff"] if s["email"] == "ad@x.com"][0]["id"]

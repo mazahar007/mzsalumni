@@ -138,3 +138,5 @@ img.pv{max-width:160px;max-height:160px;border-radius:12px;border:1px solid var(
 .selbar b{margin-right:auto;font-size:14.5px;color:#fff}
 .selbar button{font:inherit;font-size:13px;border:0;border-radius:999px;padding:7px 14px;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
 .selbar .unsend{background:#fff;color:#8c2f23;font-weight:700}
+.selmode .chk.off{display:block;visibility:hidden}
+.bub.can{cursor:pointer}.bub:not(.can){cursor:default}

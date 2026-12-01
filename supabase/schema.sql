@@ -365,6 +365,11 @@ create policy "group: member deletes own" on public.group_messages for delete to
 grant delete on public.group_messages to authenticated;
 
 -- =====================================================================
+--  PART 7 — which admin wrote a live-chat reply (each admin may unsend only their own)
+-- =====================================================================
+alter table public.chat_messages add column if not exists staff_id uuid;
+
+-- =====================================================================
 --  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).
 --  Nothing has to be inserted by hand any more.
 -- =====================================================================

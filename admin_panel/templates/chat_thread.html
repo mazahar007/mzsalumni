@@ -5,7 +5,7 @@
 <section class="win">
   <div class="head"><div class="av">{{ name[:1] }}</div><div><b>{{ name }}</b><small>সদস্য · আপনি কমিটির পক্ষে উত্তর দিচ্ছেন</small></div></div>
   <form method="post" action="{{ url_for('admin.chat_delete_selected', mid=mid) }}" id="bulk"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-  <div class="log" id="log">{% for m in msgs %}<div class="mrow {{ 'mine' if m.sender == 'staff' else '' }}"><label class="chk"><input type="checkbox" name="ids" value="{{ m.id }}" aria-label="বার্তা নির্বাচন"><i></i></label><div class="bub {{ 'me' if m.sender == 'staff' else 'them' }}"><small>{{ (m.staff_name or 'কমিটি') if m.sender == 'staff' else name }} · {{ m.created_at[:16].replace('T',' ') }}</small>{{ m.body }}{% if m.att %}{% if m.att.image %}<a href="{{ m.att.url }}" target="_blank" rel="noopener"><img class="att" src="{{ m.att.url }}" alt="{{ m.att.name }}"></a>{% else %}<a class="fl" href="{{ m.att.url }}" target="_blank" rel="noopener">📎 {{ m.att.name }}</a>{% endif %}{% endif %}</div></div>{% endfor %}</div>
+  <div class="log" id="log">{% for m in msgs %}<div class="mrow {{ 'mine' if m.sender == 'staff' else '' }}">{% if m.mine %}<label class="chk"><input type="checkbox" name="ids" value="{{ m.id }}" aria-label="বার্তা নির্বাচন"><i></i></label>{% else %}<span class="chk off"></span>{% endif %}<div class="bub {{ 'me' if m.sender == 'staff' else 'them' }}{{ ' can' if m.mine }}"><small>{{ (m.staff_name or 'কমিটি') if m.sender == 'staff' else name }} · {{ m.created_at[:16].replace('T',' ') }}</small>{{ m.body }}{% if m.att %}{% if m.att.image %}<a href="{{ m.att.url }}" target="_blank" rel="noopener"><img class="att" src="{{ m.att.url }}" alt="{{ m.att.name }}"></a>{% else %}<a class="fl" href="{{ m.att.url }}" target="_blank" rel="noopener">📎 {{ m.att.name }}</a>{% endif %}{% endif %}</div></div>{% endfor %}</div>
   <div class="selbar" id="selbar" hidden><b id="selcount">0টি নির্বাচিত</b><button type="button" id="selall">সব নির্বাচন</button><button type="button" id="selcancel">বাতিল</button><button class="unsend" data-confirm="নির্বাচিত বার্তাগুলো দুই পাশ থেকেই মুছে ফেলবেন?">🗑 মুছুন</button></div>
   </form>
   <div class="chip" id="chip" hidden><span id="chipname"></span><button type="button" id="chipx" aria-label="সরান">×</button></div>
@@ -14,7 +14,7 @@
     <textarea name="body" id="body" maxlength="2000" rows="1" placeholder="উত্তর লিখুন…" aria-label="উত্তর"></textarea>
     <button class="go" aria-label="পাঠান"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg></button>
   </form>
-  <p class="hint">বার্তায় ক্লিক করে এক বা একাধিক বার্তা বেছে মুছুন (সদস্যের পাশ থেকেও মুছে যাবে)। Enter চাপলে পাঠাবে।</p>
+  <p class="hint">নিজের লেখা উত্তরে ক্লিক করে এক বা একাধিক উত্তর বেছে মুছুন (সদস্যের পাশ থেকেও মুছে যাবে)। সদস্যের বা অন্য এডমিনের বার্তা মোছা যায় না। Enter চাপলে পাঠাবে।</p>
 </section>
 <script nonce="{{ nonce }}">
 (function () {
@@ -29,7 +29,7 @@
   log.addEventListener('click', function (e) {
     if (e.target.closest('a,.chk')) return;
     var b = e.target.closest('.bub'); if (!b) return;
-    var c = b.closest('.mrow').querySelector('.chk input'); c.checked = !c.checked; sync();
+    var c = b.closest('.mrow').querySelector('.chk input'); if (!c) return; c.checked = !c.checked; sync();   // only your own replies can be picked
   });
   log.addEventListener('change', sync);
   document.getElementById('selall').addEventListener('click', function () { log.querySelectorAll('.chk input').forEach(function (c) { c.checked = true; }); sync(); });

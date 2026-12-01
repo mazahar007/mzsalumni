@@ -760,6 +760,15 @@ def _clean_name(n):
     return n[:80] or "ফাইল"
 
 
+def _is_mine(m):
+    """An admin may unsend only the replies they wrote themselves (never the member's messages, never another admin's)."""
+    if m.get("sender") != "staff":
+        return False
+    if m.get("staff_id"):
+        return m["staff_id"] == g.staff["id"]
+    return m.get("staff_name") == g.staff["name"]            # replies written before staff_id existed
+
+
 @bp.post("/chat/msg/<msg_id>/delete")
 @sec.login_required
 def chat_msg_delete(msg_id):
@@ -768,6 +777,8 @@ def chat_msg_delete(msg_id):
     if not rows:
         abort(404)
     m = rows[0]
+    if not _is_mine(m):
+        abort(403)
     att = _attachment(m, m["member_id"])
     if att and m.get("file_path"):
         try:
@@ -789,7 +800,7 @@ def chat_delete_selected(mid):
     if not ids:
         flash("কোনো বার্তা নির্বাচন করা হয়নি।", "warn")
         return redirect(url_for("admin.chat_thread", mid=mid))
-    rows = db().select("chat_messages", {"member_id": f"eq.{mid}", "id": f"in.({','.join(ids)})"}, limit=200)
+    rows = [m for m in db().select("chat_messages", {"member_id": f"eq.{mid}", "id": f"in.({','.join(ids)})"}, limit=200) if _is_mine(m)]
     files = [m["file_path"] for m in rows if m.get("file_path") and _attachment(m, mid)]
     if files:
         try:
@@ -799,7 +810,7 @@ def chat_delete_selected(mid):
     for m in rows:
         db().delete("chat_messages", {"id": m["id"]})
     log("chat.delete", f"{mid}: {len(rows)} messages")
-    flash(f"{len(rows)}টি বার্তা দুই পাশ থেকেই মুছে গেছে।", "ok")
+    flash(f"{len(rows)}টি বার্তা দুই পাশ থেকেই মুছে গেছে।" if rows else "শুধু নিজের লেখা উত্তর মোছা যায়।", "ok" if rows else "warn")
     return redirect(url_for("admin.chat_thread", mid=mid))
 
 
@@ -825,7 +836,10 @@ def chat_thread(mid):
             is_img = path.rsplit(".", 1)[-1] in IMAGE_TYPES
             row.update(file_path=path, file_name=_clean_name(fs.filename), file_kind="image" if is_img else "file")
             row["body"] = body or ("📎 ছবি" if is_img else "📎 ফাইল")
-        db().insert("chat_messages", row)
+        try:
+            db().insert("chat_messages", {**row, "staff_id": g.staff["id"]})
+        except DbError:                                        # staff_id column not created yet: still send the reply
+            db().insert("chat_messages", row)
         log("chat.reply", mid)
         return redirect(url_for("admin.chat_thread", mid=mid))
     msgs = db().select("chat_messages", {"member_id": f"eq.{mid}"}, order="created_at.asc", limit=300)
@@ -834,6 +848,7 @@ def chat_thread(mid):
     db().update("chat_messages", {"member_id": mid, "sender": "member", "seen": False}, {"seen": True})
     for m in msgs:
         m["att"] = _attachment(m, mid)
+        m["mine"] = _is_mine(m)
         if m["att"] and m["body"].startswith("📎"):
             m["body"] = ""
     return render_template("chat_thread.html", msgs=msgs, mid=mid, name=_member_names([mid]).get(mid, "—"), nav="chat")
