@@ -359,6 +359,11 @@ drop policy if exists "chat: member deletes own" on public.chat_messages;
 create policy "chat: member deletes own" on public.chat_messages for delete to authenticated using (member_id = auth.uid() and sender = 'member');
 grant delete on public.chat_messages to authenticated;
 
+-- ... and their own messages in the batch group chat
+drop policy if exists "group: member deletes own" on public.group_messages;
+create policy "group: member deletes own" on public.group_messages for delete to authenticated using (member_id = auth.uid());
+grant delete on public.group_messages to authenticated;
+
 -- =====================================================================
 --  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).
 --  Nothing has to be inserted by hand any more.

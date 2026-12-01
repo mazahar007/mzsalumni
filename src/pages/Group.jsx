@@ -6,6 +6,7 @@ import ChatWindow from '../components/ChatWindow.jsx';
 import { TLink } from '../components/Transition.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { sb } from '../lib/supabase.js';
+import { STORAGE_BUCKET } from '../lib/config.js';
 import { bn } from '../lib/util.js';
 
 export default function Group() {
@@ -40,6 +41,13 @@ export default function Group() {
     if (error) throw error;
     load();
   };
+  // unsend: the message disappears for the whole group (others see it vanish within a few seconds)
+  const unsend = async m => {
+    const { error } = await sb.from('group_messages').delete().eq('id', m.id);
+    if (error) throw error;
+    if (m.file_path && m.file_path.startsWith(user.id + '/')) sb.storage.from(STORAGE_BUCKET).remove([m.file_path]).catch(() => {});
+    setMsgs(old => (old || []).filter(x => x.id !== m.id));
+  };
   return (
     <Page name="chat" title="ব্যাচ গ্রুপ চ্যাট">
       <main className="wrapc">
@@ -51,7 +59,7 @@ export default function Group() {
           : <>
             <p className="note">শুধু ব্যাচ {bn(batch)}-এর অনুমোদিত সদস্যরা এই গ্রুপ দেখতে ও এখানে লিখতে পারেন।</p>
             <ChatWindow avatar={bn(batch % 100)} title={`ব্যাচ ${bn(batch)} গ্রুপ`} subtitle="শুধু আপনার ব্যাচের বন্ধুরা" messages={msgs} showNames
-              emptyText="গ্রুপে এখনো কেউ লেখেনি। বন্ধুদের সালাম দিয়ে শুরু করুন!" placeholder="বন্ধুদের লিখুন…" onSend={send} />
+              emptyText="গ্রুপে এখনো কেউ লেখেনি। বন্ধুদের সালাম দিয়ে শুরু করুন!" placeholder="বন্ধুদের লিখুন…" onSend={send} onDelete={unsend} />
           </>}
       </main>
     </Page>
