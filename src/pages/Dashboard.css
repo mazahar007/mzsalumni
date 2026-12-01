@@ -1,9 +1,10 @@
 /* Member dashboard: sidebar with progress + tabbed forms */
   body{background:var(--wall)}
   .dash{display:grid;grid-template-columns:300px 1fr;gap:28px;align-items:start;padding-top:calc(110px + env(safe-area-inset-top,0px));padding-bottom:80px}
-  @media (max-width:900px){.dash{grid-template-columns:1fr;gap:18px}}
+  @media (max-width:900px){.dash{grid-template-columns:minmax(0,1fr);gap:18px}}
+  .dash>*{min-width:0}
   .side{position:sticky;top:96px;max-height:calc(100vh - 112px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent;background:var(--night);color:var(--on-night);border-radius:28px;padding:26px}
-  @media (max-width:900px){.side{position:static;max-height:none;overflow:visible}}
+  @media (max-width:900px){.side{position:relative;top:auto;max-height:none;overflow:hidden}}
   .side::before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:var(--brick);filter:blur(70px);opacity:.5;right:-110px;top:-110px}
   .side > *{position:relative}
   .me{display:flex;gap:14px;align-items:center}
@@ -160,8 +161,13 @@
   @keyframes chatping{70%{box-shadow:0 0 0 9px rgba(246,217,206,0)}100%{box-shadow:0 0 0 0 rgba(246,217,206,0)}}
 
   /* site menu inside the left column */
-  .sitemenu{display:grid;gap:2px}
-  .sitemenu.inside{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
+  .sitemenu nav{display:grid;gap:2px;margin-top:6px}
+  .sitemenu.inside{margin-top:18px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+  .sitemenu>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;padding:9px 12px;border-radius:12px;font-size:13px;letter-spacing:.1em;color:#d9b9ad;font-weight:600}
+  .sitemenu>summary::-webkit-details-marker{display:none}
+  .sitemenu>summary::after{content:"";width:8px;height:8px;border-right:2px solid #d9b9ad;border-bottom:2px solid #d9b9ad;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+  .sitemenu[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
+  .sitemenu>summary:hover{background:rgba(255,255,255,.07)}
   .sitemenu h4{margin:0 0 6px;font-size:12px;letter-spacing:.1em;color:#c9a99d;font-weight:600}
   .sitemenu a,.sitemenu summary{color:var(--on-night);display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:12px;color:var(--on-night);font-size:15px;text-decoration:none;cursor:pointer;opacity:.9;list-style:none}
   .sitemenu summary::-webkit-details-marker{display:none}
@@ -202,4 +208,10 @@
     body .nav{left:300px}
     /* the footer must stay above the fixed panel */
     body footer.site{position:relative;z-index:40}
+  }
+
+  @media (max-width:900px){
+    .side .links{grid-template-columns:1fr 1fr}
+    .side .links a.chatlink{margin:0;padding:10px 12px;font-size:14px;grid-column:span 1}
+    .side .links a:not(.chatlink){grid-column:1/-1}
   }

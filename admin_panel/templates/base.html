@@ -7,6 +7,7 @@
 <div class="shell">
 <aside class="side">
   <a class="brand" href="{{ url_for('admin.index') }}"><i>১৮৫৩</i>অ্যাডমিন প্যানেল</a>
+  <details class="mnav" id="mnav" open><summary>☰ মেনু</summary>
   <nav>
     {% macro item(key, href, label) %}<a href="{{ href }}" class="{{ 'on' if nav == key }}">{{ label }}</a>{% endmacro %}
     {% macro grp(title, keys) %}<details class="grp" {{ 'open' if nav in keys }}><summary>{{ title }}</summary><div class="sub">{{ caller() }}</div></details>{% endmacro %}
@@ -33,6 +34,7 @@
   <div class="me"><b>{{ staff.name }}</b><br><span class="small">{{ 'সুপার এডমিন' if staff.role == 'super_admin' else 'এডমিন' }}</span><br>
     <a href="{{ url_for('admin.account') }}" style="color:#f0d9cf">পাসওয়ার্ড বদলান</a>
     <form method="post" action="{{ url_for('admin.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost small">লগআউট</button></form></div>
+  </details>
 </aside>
 <main>
 {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
@@ -46,6 +48,7 @@
 {% endif %}
 <script nonce="{{ nonce }}">
 (function () {
+  var mn = document.getElementById('mnav'); if (mn && window.innerWidth <= 860) mn.removeAttribute('open');   // folded on phones
   var open = '<svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
   var shut = '<svg viewBox="0 0 24 24"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19C5 19 1 12 1 12a18.5 18.5 0 0 1 5.1-5.9M9.9 5.1A10.6 10.6 0 0 1 12 5c7 0 11 7 11 7a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22M14.1 14.1A3 3 0 0 1 9.9 9.9"/></svg>';
   document.querySelectorAll('input[type=password]').forEach(function (inp) {
