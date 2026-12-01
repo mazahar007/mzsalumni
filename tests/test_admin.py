@@ -461,3 +461,19 @@ def test_contact_photo_upload_replace_remove(super_client, db):
     assert contact()["photo"] == "" and not db.files
     save({"photo": (io.BytesIO(b"<html>"), "x.png")})
     assert contact()["photo"] == ""
+
+
+def test_admin_can_unsend_chat_messages(admin_client, db):
+    mid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    db.t["profiles"].append({"id": mid, "status": "draft", "draft": {"name": "সদস্য"}, "submitted": None, "published": None})
+    a = db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "📎 ছবি", "file_path": f"{mid}/c.jpg", "file_name": "c.jpg", "file_kind": "image"})
+    b = db.insert("chat_messages", {"member_id": mid, "sender": "staff", "staff_name": "এডমিন", "body": "উত্তর"})
+    db.files[f"{mid}/c.jpg"] = (b"x", "image/jpeg")
+    thread = f"/admin/chat/{mid}"
+    assert "মুছুন" in admin_client.get(thread).get_data(as_text=True)
+    r = post(admin_client, f"/admin/chat/msg/{a['id']}/delete", page=thread)
+    assert r.status_code == 302 and all(m["id"] != a["id"] for m in db.t["chat_messages"]) and f"{mid}/c.jpg" not in db.files
+    post(admin_client, f"/admin/chat/msg/{b['id']}/delete", page=thread)
+    assert not db.t["chat_messages"]
+    assert post(admin_client, "/admin/chat/msg/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/delete", page="/admin/").status_code == 404
+    assert admin_client.c.post(f"/admin/chat/msg/{a['id']}/delete", data={}).status_code == 400          # CSRF required

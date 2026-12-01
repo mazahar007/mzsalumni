@@ -58,7 +58,7 @@ def create_app(db=None, secret=None, setup_key=None, testing=False):
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["Content-Security-Policy"] = (
             f"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{nonce}'; img-src 'self' data: https:; "
-            "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         return resp
 
     return app

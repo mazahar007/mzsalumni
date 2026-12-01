@@ -760,6 +760,26 @@ def _clean_name(n):
     return n[:80] or "ফাইল"
 
 
+@bp.post("/chat/msg/<msg_id>/delete")
+@sec.login_required
+def chat_msg_delete(msg_id):
+    """Unsend one message: the row (and its attachment) disappears for the member as well."""
+    rows = db().select("chat_messages", {"id": f"eq.{uid_or_404(msg_id)}"}, limit=1)
+    if not rows:
+        abort(404)
+    m = rows[0]
+    att = _attachment(m, m["member_id"])
+    if att and m.get("file_path"):
+        try:
+            db().remove_files([m["file_path"]])
+        except DbError:
+            pass
+    db().delete("chat_messages", {"id": msg_id})
+    log("chat.delete", f"{m['member_id']}: {m['body'][:60]}")
+    flash("বার্তাটি দুই পাশ থেকেই মুছে গেছে।", "ok")
+    return redirect(url_for("admin.chat_thread", mid=m["member_id"]))
+
+
 @bp.route("/chat/<mid>", methods=["GET", "POST"])
 @sec.login_required
 def chat_thread(mid):

@@ -6,6 +6,7 @@ import ChatWindow from '../components/ChatWindow.jsx';
 import { TLink } from '../components/Transition.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { sb } from '../lib/supabase.js';
+import { STORAGE_BUCKET } from '../lib/config.js';
 
 export default function Chat() {
   const { user, ready, loggedIn } = useAuth(), nav = useNavigate();
@@ -23,6 +24,13 @@ export default function Chat() {
     if (error) throw error;
     load();
   };
+  // unsend: the row is deleted, so it disappears for the committee too (they refresh within seconds)
+  const unsend = async m => {
+    const { error } = await sb.from('chat_messages').delete().eq('id', m.id);
+    if (error) throw error;
+    if (m.file_path && m.file_path.startsWith(user.id + '/')) sb.storage.from(STORAGE_BUCKET).remove([m.file_path]).catch(() => {});
+    setMsgs(old => (old || []).filter(x => x.id !== m.id));
+  };
   return (
     <Page name="chat" title="লাইভ চ্যাট">
       <main className="wrapc">
@@ -30,7 +38,7 @@ export default function Chat() {
         <h1 className="ctitle">লাইভ চ্যাট</h1>
         <p className="note">কমিটির সাথে সরাসরি আলাপ করুন। শুধু আপনি আর কমিটি এই কথোপকথন দেখতে পায়।</p>
         <ChatWindow avatar="১৮৫৩" title="অ্যালামনাই কমিটি" subtitle="সাধারণত কয়েক ঘণ্টার মধ্যে উত্তর দেন" messages={msgs}
-          emptyText="আলাপ শুরু করুন! প্রশ্ন, সমস্যা বা পরামর্শ, যা খুশি লিখুন।" onSend={send} />
+          emptyText="আলাপ শুরু করুন! প্রশ্ন, সমস্যা বা পরামর্শ, যা খুশি লিখুন।" onSend={send} onDelete={unsend} />
       </main>
     </Page>
   );

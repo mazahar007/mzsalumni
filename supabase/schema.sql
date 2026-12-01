@@ -353,6 +353,13 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 
 -- =====================================================================
+--  PART 6 — a member may unsend (delete) their own live-chat messages
+-- =====================================================================
+drop policy if exists "chat: member deletes own" on public.chat_messages;
+create policy "chat: member deletes own" on public.chat_messages for delete to authenticated using (member_id = auth.uid() and sender = 'member');
+grant delete on public.chat_messages to authenticated;
+
+-- =====================================================================
 --  The admin panel is at  /admin  — the first visit shows "সুপার এডমিন তৈরি করুন" (needs ADMIN_SETUP_KEY).
 --  Nothing has to be inserted by hand any more.
 -- =====================================================================
