@@ -42,11 +42,13 @@ export default function Group() {
     load();
   };
   // unsend: the message disappears for the whole group (others see it vanish within a few seconds)
-  const unsend = async m => {
-    const { error } = await sb.from('group_messages').delete().eq('id', m.id);
+  const unsend = async list => {
+    const ids = list.map(m => m.id);
+    const { error } = await sb.from('group_messages').delete().in('id', ids);
     if (error) throw error;
-    if (m.file_path && m.file_path.startsWith(user.id + '/')) sb.storage.from(STORAGE_BUCKET).remove([m.file_path]).catch(() => {});
-    setMsgs(old => (old || []).filter(x => x.id !== m.id));
+    const files = list.filter(m => m.file_path && m.file_path.startsWith(user.id + '/')).map(m => m.file_path);
+    if (files.length) sb.storage.from(STORAGE_BUCKET).remove(files).catch(() => {});
+    setMsgs(old => (old || []).filter(x => !ids.includes(x.id)));
   };
   return (
     <Page name="chat" title="ব্যাচ গ্রুপ চ্যাট">
@@ -59,7 +61,7 @@ export default function Group() {
           : <>
             <p className="note">শুধু ব্যাচ {bn(batch)}-এর অনুমোদিত সদস্যরা এই গ্রুপ দেখতে ও এখানে লিখতে পারেন।</p>
             <ChatWindow avatar={bn(batch % 100)} title={`ব্যাচ ${bn(batch)} গ্রুপ`} subtitle="শুধু আপনার ব্যাচের বন্ধুরা" messages={msgs} showNames
-              emptyText="গ্রুপে এখনো কেউ লেখেনি। বন্ধুদের সালাম দিয়ে শুরু করুন!" placeholder="বন্ধুদের লিখুন…" onSend={send} onDelete={unsend} />
+              emptyText="গ্রুপে এখনো কেউ লেখেনি। বন্ধুদের সালাম দিয়ে শুরু করুন!" placeholder="বন্ধুদের লিখুন…" onSend={send} onDeleteMany={unsend} />
           </>}
       </main>
     </Page>

@@ -10,8 +10,8 @@ const fileUrl = p => sb.storage.from(STORAGE_BUCKET).getPublicUrl(p).data.public
 /** the dark messenger window shared by the committee chat and the batch group chat.
  *  messages: [{ id, mine, name, body, created_at, file_path, file_name, file_kind }]
  *  onSend({ body, file_path?, file_name?, file_kind? }) → promise (reject = failed) */
-export default function ChatWindow({ avatar, title, subtitle, messages, emptyText, placeholder = 'এখানে লিখুন…', onSend, onDelete, showNames = false }) {
-  const [sel, setSel] = useState(null), [delBusy, setDelBusy] = useState(false);
+export default function ChatWindow({ avatar, title, subtitle, messages, emptyText, placeholder = 'এখানে লিখুন…', onSend, onDeleteMany, showNames = false }) {
+  const [sel, setSel] = useState(() => new Set()), [delBusy, setDelBusy] = useState(false);
   const [text, setText] = useState(''), [file, setFile] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const log = useRef();
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages && messages.length]);
@@ -22,10 +22,12 @@ export default function ChatWindow({ avatar, title, subtitle, messages, emptyTex
     if (f.size > 8 * 1024 * 1024) { setErr('ফাইলটি ৮ মেগাবাইটের বেশি বড়।'); return; }
     setErr(''); setFile(f);
   };
-  // click your own message → "unsend" appears; it is removed for both sides
-  const unsend = async m => {
+  // click one of your messages → select mode: tick as many as you like, then unsend them all at once (removed for both sides)
+  const mode = sel.size > 0, mine = (messages || []).filter(m => m.mine);
+  const toggle = m => setSel(old => { const n = new Set(old); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; });
+  const unsend = async () => {
     setDelBusy(true); setErr('');
-    try { await onDelete(m); setSel(null); } catch (x) { setErr('মুছে ফেলা যায়নি, আবার চেষ্টা করুন।'); }
+    try { await onDeleteMany(mine.filter(m => sel.has(m.id))); setSel(new Set()); } catch (x) { setErr('মুছে ফেলা যায়নি, আবার চেষ্টা করুন।'); }
     setDelBusy(false);
   };
   const send = async e => {
@@ -51,16 +53,22 @@ export default function ChatWindow({ avatar, title, subtitle, messages, emptyTex
       <div className="log" ref={log} aria-live="polite">
         {messages === null ? <p className="empty">লোড হচ্ছে…</p> : !messages.length ? <p className="empty"><i>💬</i>{emptyText}</p>
           : messages.map(m => (
-            <div key={m.id} className={'bub ' + (m.mine ? 'me' : 'them') + (sel === m.id ? ' sel' : '') + (onDelete && m.mine ? ' can' : '')}
-              onClick={e => { if (onDelete && m.mine && !e.target.closest('a,button')) setSel(s => (s === m.id ? null : m.id)); }}>
-              <small>{m.mine ? 'আপনি' : m.name}{showNames || !m.mine ? ' · ' : ' · '}{fmt(m.created_at)}</small>
-              {m.file_path && m.body.startsWith('📎') ? '' : m.body}
-              {m.file_path && (m.file_kind === 'image'
-                ? <a href={fileUrl(m.file_path)} target="_blank" rel="noopener noreferrer"><img className="att" src={fileUrl(m.file_path)} alt={m.file_name || 'ছবি'} loading="lazy" /></a>
-                : <a className="fl" href={fileUrl(m.file_path)} target="_blank" rel="noopener noreferrer">📎 {m.file_name || 'ফাইল'}</a>)}
-              {sel === m.id && <div className="acts"><button type="button" className="unsend" disabled={delBusy} onClick={() => unsend(m)}>🗑 আনসেন্ড (দুই পাশ থেকে মুছুন)</button><button type="button" onClick={() => setSel(null)}>বাতিল</button></div>}
+            <div key={m.id} className={'mrow' + (m.mine ? ' mine' : '')}>
+              {onDeleteMany && <label className={'chk' + (mode && m.mine ? ' on' : '')} aria-hidden={!(mode && m.mine)}><input type="checkbox" tabIndex={mode && m.mine ? 0 : -1} checked={sel.has(m.id)} disabled={!m.mine} onChange={() => toggle(m)} aria-label="বার্তা নির্বাচন" /><i></i></label>}
+              <div className={'bub ' + (m.mine ? 'me' : 'them') + (sel.has(m.id) ? ' sel' : '') + (onDeleteMany && m.mine ? ' can' : '')}
+                onClick={e => { if (onDeleteMany && m.mine && !e.target.closest('a,button,label')) toggle(m); }}>
+                <small>{m.mine ? 'আপনি' : m.name}{' · '}{fmt(m.created_at)}</small>
+                {m.file_path && m.body.startsWith('📎') ? '' : m.body}
+                {m.file_path && (m.file_kind === 'image'
+                  ? <a href={fileUrl(m.file_path)} target="_blank" rel="noopener noreferrer"><img className="att" src={fileUrl(m.file_path)} alt={m.file_name || 'ছবি'} loading="lazy" /></a>
+                  : <a className="fl" href={fileUrl(m.file_path)} target="_blank" rel="noopener noreferrer">📎 {m.file_name || 'ফাইল'}</a>)}
+              </div>
             </div>))}
       </div>
+      {mode && <div className="selbar"><b>{sel.size}টি নির্বাচিত</b>
+        <button type="button" onClick={() => setSel(new Set(mine.map(m => m.id)))}>সব নির্বাচন</button>
+        <button type="button" onClick={() => setSel(new Set())}>বাতিল</button>
+        <button type="button" className="unsend" disabled={delBusy} onClick={unsend}>🗑 আনসেন্ড ({sel.size})</button></div>}
       {err && <p className="err">{err}</p>}
       {file && <div className="chip">{file.type.startsWith('image/') ? '🖼️' : '📎'} {file.name}<button type="button" onClick={() => setFile(null)} aria-label="সরান">×</button></div>}
       <form className="send" onSubmit={send}>
@@ -69,7 +77,7 @@ export default function ChatWindow({ avatar, title, subtitle, messages, emptyTex
         <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={1} placeholder={placeholder} aria-label="বার্তা" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) send(e); }} />
         <button disabled={busy || (!text.trim() && !file)} aria-label="পাঠান"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" /></svg></button>
       </form>
-      <p className="hint">{onDelete ? 'নিজের বার্তায় ক্লিক করলে আনসেন্ড করা যায়। ' : ''}Enter চাপলে পাঠাবে, নতুন লাইনে যেতে Shift+Enter।</p>
+      <p className="hint">{onDeleteMany ? 'নিজের বার্তায় ক্লিক করে এক বা একাধিক বার্তা আনসেন্ড করা যায়। ' : ''}Enter চাপলে পাঠাবে, নতুন লাইনে যেতে Shift+Enter।</p>
     </section>
   );
 }

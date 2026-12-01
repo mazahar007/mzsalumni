@@ -780,6 +780,29 @@ def chat_msg_delete(msg_id):
     return redirect(url_for("admin.chat_thread", mid=m["member_id"]))
 
 
+@bp.post("/chat/<mid>/delete-selected")
+@sec.login_required
+def chat_delete_selected(mid):
+    """Unsend several messages of one conversation at once."""
+    mid = uid_or_404(mid)
+    ids = [i for i in dict.fromkeys(request.form.getlist("ids")) if UUID.match(i)][:200]
+    if not ids:
+        flash("কোনো বার্তা নির্বাচন করা হয়নি।", "warn")
+        return redirect(url_for("admin.chat_thread", mid=mid))
+    rows = db().select("chat_messages", {"member_id": f"eq.{mid}", "id": f"in.({','.join(ids)})"}, limit=200)
+    files = [m["file_path"] for m in rows if m.get("file_path") and _attachment(m, mid)]
+    if files:
+        try:
+            db().remove_files(files)
+        except DbError:
+            pass
+    for m in rows:
+        db().delete("chat_messages", {"id": m["id"]})
+    log("chat.delete", f"{mid}: {len(rows)} messages")
+    flash(f"{len(rows)}টি বার্তা দুই পাশ থেকেই মুছে গেছে।", "ok")
+    return redirect(url_for("admin.chat_thread", mid=mid))
+
+
 @bp.route("/chat/<mid>", methods=["GET", "POST"])
 @sec.login_required
 def chat_thread(mid):

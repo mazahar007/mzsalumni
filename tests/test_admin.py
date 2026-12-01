@@ -477,3 +477,23 @@ def test_admin_can_unsend_chat_messages(admin_client, db):
     assert not db.t["chat_messages"]
     assert post(admin_client, "/admin/chat/msg/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/delete", page="/admin/").status_code == 404
     assert admin_client.c.post(f"/admin/chat/msg/{a['id']}/delete", data={}).status_code == 400          # CSRF required
+
+
+def test_admin_bulk_delete_chat_messages(admin_client, db):
+    mid = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    db.t["profiles"].append({"id": mid, "status": "draft", "draft": {"name": "সদস্য"}, "submitted": None, "published": None})
+    ms = [db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": f"বার্তা {i}"}) for i in range(4)]
+    ms.append(db.insert("chat_messages", {"member_id": mid, "sender": "member", "body": "📎 ছবি", "file_path": f"{mid}/z.jpg", "file_name": "z", "file_kind": "image"}))
+    db.files[f"{mid}/z.jpg"] = (b"x", "image/jpeg")
+    foreign = db.insert("chat_messages", {"member_id": other, "sender": "member", "body": "অন্যজনের"})
+    thread = f"/admin/chat/{mid}"
+    html = admin_client.get(thread).get_data(as_text=True)
+    assert html.count('name="ids"') == 5
+    r = post(admin_client, thread + "/delete-selected", {"ids": [ms[0]["id"], ms[2]["id"], ms[4]["id"], foreign["id"], "not-an-id"]}, page=thread)
+    assert r.status_code == 302
+    left = [m["body"] for m in db.t["chat_messages"]]
+    assert "বার্তা 0" not in left and "বার্তা 2" not in left and "📎 ছবি" not in left       # selected ones are gone
+    assert "বার্তা 1" in left and "বার্তা 3" in left and "অন্যজনের" in left                  # others untouched, even a foreign id
+    assert f"{mid}/z.jpg" not in db.files
+    assert post(admin_client, thread + "/delete-selected", {}, page=thread).status_code == 302   # nothing selected → harmless

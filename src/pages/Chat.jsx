@@ -25,11 +25,13 @@ export default function Chat() {
     load();
   };
   // unsend: the row is deleted, so it disappears for the committee too (they refresh within seconds)
-  const unsend = async m => {
-    const { error } = await sb.from('chat_messages').delete().eq('id', m.id);
+  const unsend = async list => {
+    const ids = list.map(m => m.id);
+    const { error } = await sb.from('chat_messages').delete().in('id', ids);
     if (error) throw error;
-    if (m.file_path && m.file_path.startsWith(user.id + '/')) sb.storage.from(STORAGE_BUCKET).remove([m.file_path]).catch(() => {});
-    setMsgs(old => (old || []).filter(x => x.id !== m.id));
+    const files = list.filter(m => m.file_path && m.file_path.startsWith(user.id + '/')).map(m => m.file_path);
+    if (files.length) sb.storage.from(STORAGE_BUCKET).remove(files).catch(() => {});
+    setMsgs(old => (old || []).filter(x => !ids.includes(x.id)));
   };
   return (
     <Page name="chat" title="লাইভ চ্যাট">
@@ -38,7 +40,7 @@ export default function Chat() {
         <h1 className="ctitle">লাইভ চ্যাট</h1>
         <p className="note">কমিটির সাথে সরাসরি আলাপ করুন। শুধু আপনি আর কমিটি এই কথোপকথন দেখতে পায়।</p>
         <ChatWindow avatar="১৮৫৩" title="অ্যালামনাই কমিটি" subtitle="সাধারণত কয়েক ঘণ্টার মধ্যে উত্তর দেন" messages={msgs}
-          emptyText="আলাপ শুরু করুন! প্রশ্ন, সমস্যা বা পরামর্শ, যা খুশি লিখুন।" onSend={send} onDelete={unsend} />
+          emptyText="আলাপ শুরু করুন! প্রশ্ন, সমস্যা বা পরামর্শ, যা খুশি লিখুন।" onSend={send} onDeleteMany={unsend} />
       </main>
     </Page>
   );
