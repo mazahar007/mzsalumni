@@ -109,6 +109,18 @@ function Cover({ me, patch, toast }) {
   );
 }
 
+/* the site menu: in the left page margin on wide screens, inside the sidebar on narrower ones */
+function SiteMenu({ className }) {
+  return (
+    <nav className={className} aria-label="সাইট মেনু">
+      <h4>সাইট মেনু</h4>
+      {NAV.map(item => item.items
+        ? <details key={item.label}><summary>{item.label}</summary><div>{item.items.map(i => <TLink key={i.to} to={i.to}>{i.label}</TLink>)}</div></details>
+        : <TLink key={item.to} to={item.skip ? '/#welcome' : item.to}>{item.label}</TLink>)}
+    </nav>
+  );
+}
+
 export default function Dashboard() {
   const { loggedIn, ready, signOut } = useAuth(), nav = useNavigate(), go = useGo(), { hash } = useLocation();
   const [me, setMe] = useState(null), [err, setErr] = useState(''), [tab, setTab] = useState('basic');
@@ -198,6 +210,7 @@ export default function Dashboard() {
   const statusCls = 'status' + (st === 'pending' ? ' s-pending' : st === 'approved' ? ' s-approved' : '');
   return (
     <Page name="dashboard" title="ড্যাশবোর্ড">
+      <SiteMenu className="sitemenu gutter" />
       <Cover me={me} patch={patch} toast={toast} />
       <main className="wrap">
         <div className="dash">
@@ -205,12 +218,7 @@ export default function Dashboard() {
             <div className="me"><div className="avatar" style={{ backgroundImage: pic }}></div><div><b>{me.name || 'আপনার নাম'}</b><small>{me.batch ? 'ব্যাচ ' + bn(me.batch) : ''}</small><br /><span className={statusCls}>{chip}</span></div></div>
             <div className="ring"><svg viewBox="0 0 80 80"><circle className="bgc" cx="40" cy="40" r="36" /><circle className="fgc" cx="40" cy="40" r="36" style={{ strokeDashoffset: 226 - 226 * prog.pct / 100 }} /></svg><div><b>{bn(prog.pct)}%</b><small>প্রোফাইল সম্পূর্ণ</small></div></div>
             <ul className="tabs">{TABS.map(([k, l]) => <li key={k}><button className={tab === k ? 'on' : ''} aria-controls={'t-' + k} onClick={() => setTab(k)}>{l}<span className="ok">{prog.per[k]}</span></button></li>)}</ul>
-            <nav className="sitemenu" aria-label="সাইট মেনু">
-              <h4>সাইট মেনু</h4>
-              {NAV.map(item => item.items
-                ? <details key={item.label}><summary>{item.label}</summary><div>{item.items.map(i => <TLink key={i.to} to={i.to}>{i.label}</TLink>)}</div></details>
-                : <TLink key={item.to} to={item.skip ? '/#welcome' : item.to}>{item.label}</TLink>)}
-            </nav>
+            <SiteMenu className="sitemenu inside" />
             <div className="links"><TLink to="/profile/me">আমার প্রোফাইল দেখুন →</TLink><TLink className="chatlink" to="/chat"><i></i>লাইভ চ্যাট<span aria-hidden="true">→</span></TLink><TLink className="chatlink" to="/group"><i></i>ব্যাচ গ্রুপ চ্যাট<span aria-hidden="true">→</span></TLink><TLink to="/directory">ডিরেক্টরিতে যান →</TLink><a href="#logout" onClick={logout}>লগআউট</a></div>
           </Reveal>
 

@@ -160,12 +160,22 @@
   @keyframes chatping{70%{box-shadow:0 0 0 9px rgba(246,217,206,0)}100%{box-shadow:0 0 0 0 rgba(246,217,206,0)}}
 
   /* site menu inside the left column */
-  .side .sitemenu{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);display:grid;gap:2px}
-  .side .sitemenu h4{margin:0 0 6px;font-size:12px;letter-spacing:.1em;color:#c9a99d;font-weight:600}
-  .side .sitemenu a,.side .sitemenu summary{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:12px;color:var(--on-night);font-size:15px;text-decoration:none;cursor:pointer;opacity:.9;list-style:none}
-  .side .sitemenu summary::-webkit-details-marker{display:none}
-  .side .sitemenu summary::after{content:"";width:7px;height:7px;border-right:2px solid #d9b9ad;border-bottom:2px solid #d9b9ad;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
-  .side .sitemenu details[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
-  .side .sitemenu a:hover,.side .sitemenu summary:hover{background:rgba(255,255,255,.08);opacity:1;text-decoration:none}
-  .side .sitemenu details>div{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid rgba(255,255,255,.14);display:grid}
-  .side .sitemenu details>div a{font-size:14px;padding:7px 12px}
+  .sitemenu{display:grid;gap:2px}
+  .sitemenu.inside{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
+  .sitemenu h4{margin:0 0 6px;font-size:12px;letter-spacing:.1em;color:#c9a99d;font-weight:600}
+  .sitemenu a,.sitemenu summary{color:var(--on-night);display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:12px;color:var(--on-night);font-size:15px;text-decoration:none;cursor:pointer;opacity:.9;list-style:none}
+  .sitemenu summary::-webkit-details-marker{display:none}
+  .sitemenu summary::after{content:"";width:7px;height:7px;border-right:2px solid #d9b9ad;border-bottom:2px solid #d9b9ad;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+  .sitemenu details[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
+  .sitemenu a:hover,.sitemenu summary:hover{background:rgba(255,255,255,.08);opacity:1;text-decoration:none}
+  .sitemenu details>div{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid rgba(255,255,255,.14);display:grid}
+  .sitemenu details>div a{font-size:14px;padding:7px 12px}
+
+  /* wide screens: the site menu stands alone in the left margin; narrower: it sits inside the sidebar */
+  .sitemenu.gutter{display:none}
+  @media (min-width:1760px){
+    .sitemenu.inside{display:none}
+    .sitemenu.gutter{display:grid;position:fixed;z-index:30;left:calc(50vw - 590px - 270px);top:150px;width:250px;max-height:calc(100vh - 175px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent;
+      background:radial-gradient(120% 80% at 100% 0%,#4a1c15 0%,rgba(74,28,21,0) 60%),var(--night);color:var(--on-night);border-radius:26px;padding:22px 16px;gap:2px;margin:0;border:0;box-shadow:0 22px 48px rgba(40,12,8,.22)}
+    .sitemenu.gutter h4{padding-left:12px}
+  }

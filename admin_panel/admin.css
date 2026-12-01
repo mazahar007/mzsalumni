@@ -93,3 +93,8 @@ img.pv{max-width:160px;max-height:160px;border-radius:12px;border:1px solid var(
 .side details.grp>summary:hover{background:rgba(255,255,255,.07)}
 .side details.grp .sub{margin:2px 0 6px 10px;padding-left:8px;border-left:1px solid rgba(255,255,255,.14)}
 .side details.grp .sub a{padding:7px 12px;font-size:14.5px}
+
+.pw{position:relative}.pw input{padding-right:48px}
+.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center;color:var(--muted)}
+.pw .eye:hover{background:#f3e6df;color:var(--brick)}
+.pw .eye svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
