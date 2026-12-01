@@ -121,6 +121,45 @@ function SiteMenu({ className }) {
   );
 }
 
+/* Facebook "Manage Page"-style left panel for wide screens: full height, flush with the screen edge */
+const IC = {
+  home: <path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9Z" />,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></>,
+  cal: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  bell: <><path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4l2-2Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>,
+  img: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-8 8" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  group: <><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 9h8M8 12h5" /></>,
+  out: <><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 8l-4 4 4 4M6 12h10" /></>
+};
+const ICON_OF = { '/': 'home', 'পরিচিতি': 'info', 'কার্যক্রম': 'grid', '/directory': 'users', '/events': 'cal', '/notice': 'bell', 'গ্যালারি': 'img', '/contact': 'mail' };
+const Ico = ({ n }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">{IC[n]}</svg>;
+
+function SidePanel({ me, pic, onLogout }) {
+  return (
+    <aside className="fbpanel" aria-label="সদস্য মেনু">
+      <h3>সদস্য মেনু</h3>
+      <TLink className="who" to="/profile/me"><span className="av" style={{ backgroundImage: pic }}></span><b>{me.name || 'আপনার নাম'}</b></TLink>
+      <hr />
+      <nav>
+        {NAV.map(item => item.items
+          ? <details key={item.label}><summary><Ico n={ICON_OF[item.label]} />{item.label}</summary><div>{item.items.map(i => <TLink key={i.to} to={i.to}>{i.label}</TLink>)}</div></details>
+          : <TLink key={item.to} to={item.skip ? '/#welcome' : item.to}><Ico n={ICON_OF[item.to] || 'home'} />{item.label}</TLink>)}
+      </nav>
+      <hr />
+      <nav>
+        <TLink to="/profile/me"><Ico n="user" />আমার প্রোফাইল দেখুন</TLink>
+        <TLink to="/group"><Ico n="group" />ব্যাচ গ্রুপ চ্যাট</TLink>
+        <a href="#logout" onClick={onLogout}><Ico n="out" />লগআউট</a>
+      </nav>
+      <TLink className="cta" to="/chat"><i></i>লাইভ চ্যাট<span aria-hidden="true">→</span></TLink>
+    </aside>
+  );
+}
+
 export default function Dashboard() {
   const { loggedIn, ready, signOut } = useAuth(), nav = useNavigate(), go = useGo(), { hash } = useLocation();
   const [me, setMe] = useState(null), [err, setErr] = useState(''), [tab, setTab] = useState('basic');
@@ -209,8 +248,8 @@ export default function Dashboard() {
   const logout = async e => { e.preventDefault(); await signOut(); go('/'); };
   const statusCls = 'status' + (st === 'pending' ? ' s-pending' : st === 'approved' ? ' s-approved' : '');
   return (
-    <Page name="dashboard" title="ড্যাশবোর্ড">
-      <SiteMenu className="sitemenu gutter" />
+    <Page name="dashboard" title="ড্যাশবোর্ড" noTuck>
+      <SidePanel me={me} pic={pic} onLogout={logout} />
       <Cover me={me} patch={patch} toast={toast} />
       <main className="wrap">
         <div className="dash">
