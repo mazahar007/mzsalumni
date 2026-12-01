@@ -256,7 +256,7 @@ function Teaser({ ev }) {
   // the event name stays on one line: it shrinks (down to a minimum) until it fits the card
   useEffect(() => {
     const h = title.current; if (!h) return;
-    const fit = () => { let size = 30; h.style.fontSize = size + 'px'; while (h.scrollWidth > h.clientWidth && size > 15) { size -= 1; h.style.fontSize = size + 'px'; } };
+    const fit = () => { let size = 30; h.style.whiteSpace = 'nowrap'; h.style.fontSize = size + 'px'; while (h.scrollWidth > h.clientWidth && size > 17) { size -= 1; h.style.fontSize = size + 'px'; } if (h.scrollWidth > h.clientWidth) h.style.whiteSpace = 'normal'; };   // very long names: wrap instead of cutting
     fit(); document.fonts && document.fonts.ready.then(fit); addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
   }, [ev && ev.title]);
