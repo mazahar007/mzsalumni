@@ -265,4 +265,4 @@ a.tb-item:hover,.tb-link:hover{color:#fff;text-decoration:underline}
 .topbar{padding-top:calc(5px + env(safe-area-inset-top,0px));padding-bottom:5px}
 
 /* dashboard: the top bar keeps only the brand; the site menu lives in the left column */
-.nav.compact .menu,.nav.compact .burger{display:none}
+.nav.compact .menu,.nav.compact .burger,.nav.compact .tb-r{display:none}
