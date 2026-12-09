@@ -3,3 +3,7 @@ gate-open.mp3
   https://freesound.org/s/637583/
   License: Creative Commons 0 (public domain) — free to use, no attribution required.
   Trimmed, faded and loudness-normalised for this site.
+
+mzs-song.mp3
+  The school song, supplied by the alumni association for this site.
+  First 50 seconds, faded out at the end. Plays from the moment the gate stands open until the main page appears.
