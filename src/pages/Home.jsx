@@ -33,7 +33,7 @@ function useHero() {
       this.phase = 'playing';
       const a = Sound.song; a.currentTime = 0; a.play().catch(() => { this.phase = 'idle'; });
       const g = Sound.songGain.gain, now = c.currentTime;
-      g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(.55, now + 1.5);   // soft entry
+      g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(.35, now + 1.5);   // soft entry, kept under the gate sounds
     },
     fade(){                                          // the main view is here: let it die away slowly
       if (this.phase !== 'playing') return;
