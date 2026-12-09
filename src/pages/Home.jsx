@@ -7,6 +7,7 @@ import { useContent, useSettings } from '../lib/content.js';
 import { publicProfiles } from '../lib/api.js';
 import { bn, clamp, seg, ease, dateParts, reduced as isReduced } from '../lib/util.js';
 import { THIS_YEAR, FIRST_YEAR } from '../data/constants.js';
+import { createParallax } from '../lib/depthParallax.js';
 
 /* ---- the gate-opening hero: scroll-driven layers, sound and the campus tour video ---- */
 function useHero() {
@@ -26,21 +27,31 @@ function useHero() {
 
   /* ================= MUSIC: the school song, from the moment the gate is open until the page itself appears ================= */
   const Music = {
-    phase: 'idle',                                   // idle → playing → fading → done (once per visit)
+    phase: 'off',                                    // off → playing → fading → off …; plays whenever we stand inside the open gate
+    blocked: false,                                  // the clip ran out while still in the gate: wait until we leave before replaying
+    want(on){
+      if (!on) { this.blocked = false; if (this.phase === 'playing') this.fade(); return; }
+      if (this.blocked || !Sound.on) return;
+      if (this.phase === 'fading') { this.up(); return; }          // came back before it died away: just rise again
+      if (this.phase === 'off') this.start();
+    },
     start(){
-      if (this.phase !== 'idle' || !Sound.on) return;
       const c = Sound.graph(); if (!c || c.state !== 'running') return;
       this.phase = 'playing';
-      const a = Sound.song; a.currentTime = 0; a.play().catch(() => { this.phase = 'idle'; });
+      const a = Sound.song; a.currentTime = 0; a.play().catch(() => { this.phase = 'off'; });
       const g = Sound.songGain.gain, now = c.currentTime;
       g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(.35, now + 1.5);   // soft entry, kept under the gate sounds
     },
-    fade(){                                          // the main view is here: let it die away slowly
-      if (this.phase !== 'playing') return;
+    up(){
+      clearTimeout(this.tm); this.phase = 'playing';
+      const c = Sound.ctx, g = Sound.songGain.gain, now = c.currentTime;
+      g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(.35, now + 1);
+    },
+    fade(){                                          // entering the site: let it die away slowly
       this.phase = 'fading';
       const c = Sound.ctx, g = Sound.songGain.gain, now = c.currentTime;
       g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + 4);
-      this.tm = setTimeout(() => { Sound.song.pause(); this.phase = 'done'; }, 4200);
+      clearTimeout(this.tm); this.tm = setTimeout(() => { Sound.song.pause(); this.phase = 'off'; }, 4200);
     },
     pause(){ if (Sound.song) Sound.song.pause(); },
     resume(){ if (this.phase === 'playing' || this.phase === 'fading') Sound.song.play().catch(() => {}); }
@@ -81,7 +92,7 @@ function useHero() {
     el: null, on: false, idle: 0, ctx: null, song: null, songGain: null,
     init(){ if (this.el) return; this.el = new Audio('/sounds/gate-open.mp3'); this.el.preload = 'auto';
       this.song = new Audio('/sounds/mzs-song.mp3'); this.song.preload = 'none';
-      this.song.addEventListener('ended', () => { Music.phase = 'done'; }); },
+      this.song.addEventListener('ended', () => { Music.phase = 'off'; Music.blocked = true; }); },
     // web audio: the song runs through a gain node (iPhones ignore element.volume, so fades need this)
     graph(){
       if (this.ctx) return this.ctx;
@@ -113,7 +124,7 @@ function useHero() {
     async enable(){ this.init(); this.on = true; $('soundToggle').textContent = '🔊';
       const c = this.graph(); if (c && c.state === 'suspended') c.resume().catch(() => {});
       try { this.el.muted = true; await this.el.play(); this.el.pause(); this.el.currentTime = 0; } catch (e) {} this.el.muted = false;
-      if (Music.phase === 'idle') { try { this.song.muted = true; await this.song.play(); this.song.pause(); this.song.currentTime = 0; } catch (e) {} this.song.muted = false; }
+      if (Music.phase === 'off') { try { this.song.muted = true; await this.song.play(); this.song.pause(); this.song.currentTime = 0; } catch (e) {} this.song.muted = false; }
       Music.resume(); },
     disable(){ this.on = false; if (this.el) this.el.pause(); Music.pause(); $('soundToggle').textContent = '🔇'; }
   };
@@ -206,6 +217,7 @@ function useHero() {
     const mb = cam.mb;                              // a touch of motion blur while the camera moves fast
     near.style.filter = (t > .01 || mb > .05) ? `brightness(${(1 - .5 * t).toFixed(3)}) saturate(${(1 - .25 * t).toFixed(3)}) blur(${(blur * 18 + mb).toFixed(2)}px)` : '';
     push(far, t, portrait ? 1.9 : 2.1, bob * 1.4 + cam.y, cam.x);   // same move as the arch, so nothing behind the arch edge is ever uncovered
+    drawDepth(t);                                   // …while inside the photo, near things outgrow far ones
     // the eyes adjust: stepping out of the shade of the arch, the courtyard is briefly brighter
     const adapt = Math.sin(Math.PI * seg(q, .55, .92)) * .16;
     far.style.filter = (blur > .005 || adapt > .005 || mb > .05) ? `brightness(${(1 + adapt).toFixed(3)}) blur(${(blur * 12 + mb * .6).toFixed(2)}px)` : '';
@@ -255,6 +267,23 @@ function useHero() {
   // arriving from another page (index.html#welcome): skip the intro overlay
   if (location.hash === '#welcome'){ intro.classList.add('hide'); }
   $('soundToggle').hidden = false;
+
+  /* ---------- depth: the courtyard seen through the arch moves like a real 3D place ---------- */
+  let px = null;
+  const farImg = far.querySelector('img.plate'), farGL = $('farGL');
+  const ptr = { x: 0, y: 0, sx: 0, sy: 0 };
+  on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { ptr.x = e.clientX / innerWidth - .5; ptr.y = e.clientY / innerHeight - .5; } }, { passive: true });
+  if (!reduced) createParallax(farGL, '/art/far-full.jpg', '/art/far-depth.png', [.501, .65]).then(o => {
+    if (dead || !o) return;
+    px = o; farGL.hidden = false; farImg.style.visibility = 'hidden';
+  }).catch(() => {});
+  function drawDepth(t){
+    if (!px) return;
+    if (px.lost) { px = null; farGL.hidden = true; farImg.style.visibility = ''; return; }
+    ptr.sx += (ptr.x - ptr.sx) * .06; ptr.sy += (ptr.y - ptr.sy) * .06;
+    const look = 1 - .6 * t;                        // looking around matters most while we stand at the gate
+    px.draw(.5 * t, ptr.sx * .022 * look + cam.x * .0007, ptr.sy * .014 * look + cam.y * .0007);
+  }
 
   /* ---------- the leaves are heavy: they follow the scroll through a spring, overshoot a little and bang into their stoppers ---------- */
   const MAXA = 108, STOP = 111;
@@ -346,9 +375,8 @@ function useHero() {
 
     const avgA = (LS.a + RS.a) / 2, avgV = (LS.v + RS.v) / 2;
     Sound.update(Math.abs(avgV) / MAXA, avgA / MAXA, avgV);
-    // the song starts once the gate stands open (only if we actually walked through it, not when arriving at #welcome)
-    if (Music.phase === 'idle' && avgA > 95 && current < .9 && !navShown) Music.start();
-    if (navShown) Music.fade();
+    // the song plays while we stand inside the open gate (also when scrolling back up from the site) and dies away on entering the site
+    Music.want(avgA > 95 && !navShown && !document.hidden);
     lastOpen = open;
     requestAnimationFrame(frame);
   }
@@ -357,7 +385,7 @@ function useHero() {
   else requestAnimationFrame(frame);
 
 
-  return () => { dead = true; offs.forEach(f => f()); Sound.on = false; if (Sound.el) Sound.el.pause(); clearTimeout(Music.tm); if (Sound.song) Sound.song.pause(); if (Sound.ctx) Sound.ctx.close().catch(() => {}); try { tour.pause(); tour.removeAttribute('src'); tour.load(); } catch (e) { /* ignore */ } };
+  return () => { dead = true; offs.forEach(f => f()); Sound.on = false; if (Sound.el) Sound.el.pause(); clearTimeout(Music.tm); if (Sound.song) Sound.song.pause(); if (Sound.ctx) Sound.ctx.close().catch(() => {}); if (px) px.destroy(); try { tour.pause(); tour.removeAttribute('src'); tour.load(); } catch (e) { /* ignore */ } };
   }, []);
 }
 
@@ -465,7 +493,7 @@ export default function Home() {
       <div className="gate-track" id="home">
         <div className="gate-sticky">
           <div className="gate-bgblur"></div>
-          <div className="scene" id="far"><img className="plate" src="/art/far-full.jpg" alt="" /></div>
+          <div className="scene" id="far"><img className="plate" src="/art/far-full.jpg" alt="" /><canvas className="plate" id="farGL" hidden></canvas></div>
           <div className="scene" id="near">
             <img className="plate" src="/art/near.webp" alt="ময়মনসিংহ জিলা স্কুলের প্রধান ফটক" />
             <div className="leaves">

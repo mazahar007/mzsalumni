@@ -27,7 +27,8 @@ body{overflow-x:clip}
   @media (max-aspect-ratio: 1/1){
     .scene{width:300vw;height:150vw}
   }
-  .scene > img.plate{position:absolute;inset:0;width:100%;height:100%}
+  .scene > img.plate,.scene > canvas.plate{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .scene > canvas.plate[hidden]{display:none}
   /* two depth layers cut from the same photo:
      far  = everything seen through the arch (gate removed, courtyard filled in)
      near = arch, walls and gate leaves, with the arch opening cut out          */
