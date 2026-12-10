@@ -121,10 +121,20 @@ function useHero() {
         if (a.volume <= .02) a.pause();
       }
     },
+    unlocked: false, unlocking: false,
     async enable(){ this.init(); this.on = true; $('soundToggle').textContent = '🔊';
-      const c = this.graph(); if (c && c.state === 'suspended') c.resume().catch(() => {});
-      try { this.el.muted = true; await this.el.play(); this.el.pause(); this.el.currentTime = 0; } catch (e) {} this.el.muted = false;
-      if (Music.phase === 'off') { try { this.song.muted = true; await this.song.play(); this.song.pause(); this.song.currentTime = 0; } catch (e) {} this.song.muted = false; }
+      const c = this.graph(); if (c && c.state !== 'running') c.resume().catch(() => {});   // must happen inside the tap itself
+      if (!this.unlocked && !this.unlocking) {       // one silent play/pause per element "blesses" it for later (iPhone)
+        this.unlocking = true;
+        try {
+          this.el.muted = true; this.song.muted = true;
+          await Promise.all([this.el.play(), this.song.play()]);
+          this.el.pause(); this.el.currentTime = 0;
+          if (Music.phase === 'off') { this.song.pause(); this.song.currentTime = 0; }   // never stop the song if it already began meanwhile
+          this.unlocked = true;
+        } catch (e) { /* not a real gesture yet: the next tap tries again */ }
+        this.el.muted = false; this.song.muted = false; this.unlocking = false;
+      }
       Music.resume(); },
     disable(){ this.on = false; if (this.el) this.el.pause(); Music.pause(); $('soundToggle').textContent = '🔇'; }
   };
@@ -135,12 +145,14 @@ function useHero() {
   $('enterSound').onclick = () => { Sound.enable(); closeIntro(); };
   $('enterMute').onclick = () => { Sound.disable(); closeIntro(); };
   on(window, 'wheel', () => { if (!intro.classList.contains('hide')) closeIntro(); }, {passive:true, once:true});
-  on(window, 'touchstart', () => { if (!intro.classList.contains('hide')) { Sound.enable(); closeIntro(); } }, {passive:true, once:true});
+  // phones: a tap anywhere on the welcome screen enters with sound (a tap is what lets a page play audio)
+  intro.addEventListener('click', e => { if (!e.target.closest('button')) { Sound.enable(); closeIntro(); } });
   $('soundToggle').onclick = () => Sound.on ? Sound.disable() : Sound.enable();
   // sound is ON by default; the first click / tap / key press anywhere unlocks audio in the browser
   Sound.init(); Sound.on = true;
-  let unlocked = false; const unlock = () => { if (unlocked) return; unlocked = true; if (Sound.on) Sound.enable();  };
-  on(window, 'pointerdown', unlock); on(window, 'keydown', unlock);
+  // browsers only allow sound after a real tap/click (on phones: when the finger lifts), so keep trying on every one until it works
+  const unlock = () => { if (!Sound.on || (Sound.ctx && Sound.ctx.state === 'running' && Sound.unlocked)) return; Sound.enable(); };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => on(window, ev, unlock, { passive: true }));
 
 
   /* ================= SCROLL ANIMATION ================= */
@@ -172,6 +184,7 @@ function useHero() {
   }
 
   /* ---------- campus tour video ---------- */
+  const tourbg = $('tourbg'), bgx = tourbg.getContext('2d'); let bgT = -1;
   const tour = $('tour'), tcap = $('tcap'), tcapT = $('tcapT'), tcapN = $('tcapN'), tload = $('tload');
   const STOPS = [[1.15, 'প্রবেশপথ'], [4.5, 'খিলানের বারান্দা'], [9.5, 'খেলার মাঠ'], [14.5, 'একাডেমিক ভবন'], [19.6, 'মূল ভবন']];
   const saveData = navigator.connection && navigator.connection.saveData;
@@ -190,14 +203,18 @@ function useHero() {
     if (i === capIdx) return; capIdx = i;
     const t = STOPS[i][1];
     tcapN.textContent = bn(String(i + 1).padStart(2, '0')) + ' / ' + bn(String(STOPS.length).padStart(2, '0'));
-    const old = tcapT.firstElementChild, nu = document.createElement('span'); nu.textContent = t;
+    // keep only the line now on screen (fast scrolling back used to leave several lines stacked)
+    const kids = [...tcapT.children], old = kids.pop(); kids.forEach(k => k.remove());
+    const nu = document.createElement('span'); nu.textContent = t;
     if (old && !reduced){
-      old.animate([{ transform: 'none' }, { transform: 'translateY(-110%)' }], { duration: 300, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = () => old.remove();
-      nu.style.position = 'absolute'; nu.style.left = '0';
-      tcapT.style.position = 'relative'; tcapT.append(nu);
-      nu.animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 700, delay: 180, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }).onfinish = () => { nu.style.position = ''; };
-    } else { tcapT.innerHTML = ''; tcapT.append(nu); }
+      old.getAnimations().forEach(an => an.cancel());
+      old.style.position = 'absolute'; old.style.left = '0'; old.style.top = '0';   // the old line slides out on top…
+      old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-110%)', opacity: 0 }], { duration: 280, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = () => old.remove();
+      tcapT.style.position = 'relative'; tcapT.append(nu);                         // …while the new one takes its place in the flow
+      nu.animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 650, delay: 140, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    } else { tcapT.replaceChildren(nu); }
   }
+
 
   function render(p){
     // ---- timeline (p = 0…1 over the hero) ----
@@ -229,6 +246,10 @@ function useHero() {
       const vin = tourReady ? seg(p, .37, .43) : 0;
       g = g * (1 - .92 * vin);
       tour.style.opacity = vin.toFixed(3);
+      // tall phone screens: the whole (wide) video is shown, with a soft moving blur of itself filling above and below
+      const tall = innerWidth < innerHeight;
+      tourbg.style.opacity = tall ? vin.toFixed(3) : 0;
+      if (tall && tourReady && vin > 0 && tour.currentTime !== bgT) { try { bgx.drawImage(tour, 0, 0, 48, 27); bgT = tour.currentTime; } catch (e) { /* not decodable yet */ } }
       tour.style.filter = vin < 1 ? `brightness(${(1 + .7 * (1 - vin)).toFixed(3)}) blur(${(10 * (1 - vin)).toFixed(1)}px)` : '';
       if (tourReady && tour.duration){
         // the video opens just inside the 3D school gate (0.65 s), looking down the walkway,
@@ -505,6 +526,7 @@ export default function Home() {
           <canvas className="gfx" id="gfx" aria-hidden="true"></canvas>
           <div className="vignette" id="vignette"></div>
           <div className="glow" id="glow"></div>
+          <canvas className="tourbg" id="tourbg" width="48" height="27" aria-hidden="true"></canvas>
           <video className="tour" id="tour" muted playsInline preload="none" poster="/video/tour-poster.jpg" aria-hidden="true"></video>
           <div className="tcap" id="tcap"><small>ক্যাম্পাস ভ্রমণ</small><span className="tt" id="tcapT"><span>প্রবেশপথ</span></span><span className="tn" id="tcapN">০১ / ০৫</span></div>
           <div className="tload" id="tload">ভেতরে যাচ্ছি…</div>

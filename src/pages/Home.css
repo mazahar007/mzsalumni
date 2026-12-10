@@ -25,7 +25,7 @@ body{overflow-x:clip}
     will-change:transform;
   }
   @media (max-aspect-ratio: 1/1){
-    .scene{width:300vw;height:150vw}
+    .scene{width:330vw;height:165vw}           /* phones: the gate fills more of the tall screen */
   }
   .scene > img.plate,.scene > canvas.plate{position:absolute;inset:0;width:100%;height:100%;display:block}
   .scene > canvas.plate[hidden]{display:none}
@@ -206,3 +206,12 @@ body{overflow-x:clip}
     filter:blur(2.5px);mix-blend-mode:screen;box-shadow:0 0 22px 6px rgba(255,236,205,.45)}
   .gfx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
   #near{z-index:2} .gfx{z-index:2}
+
+  /* phones: the welcome screen waits for a tap (that tap is what allows sound) instead of letting the page scroll underneath */
+  .intro{touch-action:none}
+  /* phones (portrait): show the whole campus video, filled above and below with a blurred moving copy of it */
+  .tourbg{position:absolute;inset:0;width:100%;height:100%;z-index:3;opacity:0;pointer-events:none;
+    filter:blur(16px) brightness(.72) saturate(1.15);transform:scale(1.2)}
+  @media (orientation:portrait){
+    .tour{object-fit:contain}
+  }
