@@ -1,7 +1,7 @@
 .fund{background:var(--night);color:var(--on-night);border-radius:30px;padding:clamp(24px,4vw,44px);position:relative;overflow:hidden}
   .fund::before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;background:var(--brick);filter:blur(80px);opacity:.5;right:-120px;top:-120px;animation:drift 12s ease-in-out infinite alternate}
   .fund > *{position:relative}
-  .fund h2{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(28px,3.6vw,44px)}
+  .fund h2{font-family:var(--bn);font-size:clamp(28px,3.6vw,44px)}
   .bar{height:16px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:22px 0 10px}
   .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--brick),var(--brick-light),#e3a06a);transition:width 2s cubic-bezier(.2,.8,.2,1)}
   .fundnums{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;color:var(--on-night-muted)}

@@ -73,7 +73,7 @@
     transform:rotateY(16deg) rotateX(2deg);transform-origin:20% 50%;will-change:transform,opacity}
   .vcard .ph{position:absolute;inset:0;background-size:cover}
   .vcard .ph.year{display:grid;place-items:center;background:linear-gradient(135deg,var(--brick),var(--brick-dark))}
-  .vcard .ph.year b{font-family:"Noto Serif Bengali",serif;font-size:clamp(70px,10vw,170px);color:#fff}
+  .vcard .ph.year b{font-family:var(--bn);font-size:clamp(70px,10vw,170px);color:#fff}
   .vcard .ph.note{display:grid;place-items:center;background:var(--wall);color:var(--ink);padding:10%;font-size:clamp(20px,2.4vw,36px);line-height:1.5;text-align:center}
   .vcard::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,rgba(255,255,255,.18),transparent 35%);pointer-events:none}
   .vfloat{position:absolute;inset:0;perspective:1400px;animation:vfloat 6s ease-in-out infinite}
@@ -81,7 +81,7 @@
   .vinfo{position:absolute;right:max(24px, env(safe-area-inset-right,0px));bottom:calc(48px + env(safe-area-inset-bottom,0px));width:min(44vw,640px);text-align:right}
   .vidx{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:rgba(246,233,228,.65);font-variant-numeric:tabular-nums}
   .vidx::after{content:"";width:40px;height:1px;background:rgba(246,233,228,.5)}
-  .vtitle{font-family:"Noto Serif Bengali",serif;font-weight:600;font-size:clamp(40px,5.6vw,92px);line-height:1.15;margin:.08em 0 .12em;overflow:hidden}
+  .vtitle{font-family:var(--bn);font-weight:600;font-size:clamp(40px,5.6vw,92px);line-height:1.15;margin:.08em 0 .12em;overflow:hidden}
   .vtitle .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.08em}
   .vtitle .w > span{display:inline-block}
   .vcat{font-size:15px;color:#fff}

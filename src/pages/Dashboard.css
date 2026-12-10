@@ -31,7 +31,7 @@
 
   .panel{background:#fff;border:1px solid var(--line);border-radius:28px;padding:clamp(20px,3vw,36px);min-width:0}
   .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-  .ph h1{font-family:"Noto Serif Bengali",serif;font-size:clamp(26px,3vw,38px);line-height:1.2}
+  .ph h1{font-family:var(--bn);font-size:clamp(26px,3vw,38px);line-height:1.2}
   .ph p{color:var(--muted)}
   .saved{font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;transition:color .3s}
   .saved.ok{color:#2f7d4a}
@@ -80,7 +80,7 @@
   .sw input:focus-visible + i{outline:3px solid var(--brick-light);outline-offset:2px}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
   .empty{text-align:center;padding:60px 20px}
-  .empty h1{font-family:"Noto Serif Bengali",serif;font-size:clamp(28px,4vw,44px);margin-bottom:10px}
+  .empty h1{font-family:var(--bn);font-size:clamp(28px,4vw,44px);margin-bottom:10px}
   .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,140%);background:var(--night);color:#fff;border-radius:999px;padding:12px 20px;z-index:70;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
   .toast.on{transform:translate(-50%,0)}
   .confirm{display:none;margin-top:12px;padding:14px;border-radius:14px;background:#fff3f0;border:1px solid var(--brick-light)}
@@ -112,7 +112,7 @@
   .idrow{pointer-events:none} .idrow > *{pointer-events:auto}
   .cover-acts{z-index:3}
   .idrow .bigav{width:clamp(110px,13vw,168px);aspect-ratio:1;border-radius:50%;flex:none;border:5px solid var(--wall);background:var(--blush) 50% 12%/cover;box-shadow:0 10px 30px rgba(60,20,15,.18)}
-  .idrow h1{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(24px,3vw,36px);line-height:1.15}
+  .idrow h1{font-family:var(--bn);font-size:clamp(24px,3vw,36px);line-height:1.15}
   .idrow p{color:var(--muted)}
   .idrow > div{padding-bottom:10px;min-width:0}
   .cover + main .dash{padding-top:26px}

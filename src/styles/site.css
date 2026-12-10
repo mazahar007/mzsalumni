@@ -3,8 +3,9 @@
   --brick:#9b3a2c; --brick-dark:#6b261d; --brick-light:#c56a5a; --blush:#f0d9cf;
   --wall:#f4f1ec; --cream:#f8f3ee; --ink:#2b1814; --muted:#6d554e; --card:#ffffff; --line:#e6d5cb;
   --night:#120907; --night-2:#1d0f0c; --on-night:#f6e9e4; --on-night-muted:#c9aea6;
-  --display:"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
-  --latin:"Kanit", "Hind Siliguri", system-ui, sans-serif;
+  --bn:"Noto Sans Bengali UI", "Noto Sans Bengali", "Kohinoor Bangla", "Bangla Sangam MN", "Nirmala UI", Vrinda, system-ui, sans-serif;
+  --display:var(--bn);
+  --latin:"Kanit", var(--bn);
   color-scheme: light;
 }
 *{box-sizing:border-box;margin:0;padding:0}

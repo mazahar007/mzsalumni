@@ -5,7 +5,7 @@
   .plan.feat{background:var(--night);color:var(--on-night);border-color:transparent}
   .plan.feat::before{content:"সবচেয়ে জনপ্রিয়";position:absolute;top:-13px;left:30px;background:var(--brick);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px}
   .plan h3{font-size:22px}
-  .plan .fee{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(40px,4vw,54px);line-height:1;margin:16px 0 4px;color:var(--brick)}
+  .plan .fee{font-family:var(--bn);font-size:clamp(40px,4vw,54px);line-height:1;margin:16px 0 4px;color:var(--brick)}
   .plan.feat .fee{color:var(--brick-light)}
   .plan .per{color:var(--muted);font-size:14px} .plan.feat .per{color:var(--on-night-muted)}
   .plan ul{list-style:none;margin:22px 0 26px;display:grid;gap:10px;flex:1}
@@ -16,7 +16,7 @@
   .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
   @media (max-width:760px){.steps{grid-template-columns:1fr}}
   .step{background:var(--wall);border-radius:24px;padding:24px;counter-increment:s}
-  .step::before{content:counter(s, bengali);display:block;font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:44px;color:var(--brick);line-height:1;margin-bottom:10px}
+  .step::before{content:counter(s, bengali);display:block;font-family:var(--bn);font-size:44px;color:var(--brick);line-height:1;margin-bottom:10px}
   .step h3{font-size:19px;margin-bottom:4px} .step p{color:var(--muted);line-height:1.7}
   .faq{display:grid;gap:10px;max-width:820px}
   .q{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}

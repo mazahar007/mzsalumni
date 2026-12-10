@@ -1,6 +1,6 @@
 :root{--brick:#9b3a2c;--brick-d:#6b261d;--blush:#f0d9cf;--cream:#faf5f1;--ink:#241512;--muted:#7a625b;--line:#e8d9d2;--ok:#1f7a45;--warn:#a86a00;--err:#b3261e}
 *{box-sizing:border-box}
-html{font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;color:var(--ink);background:var(--cream)}
+html{font-family:"Noto Sans Bengali UI","Noto Sans Bengali","Kohinoor Bangla","Bangla Sangam MN","Nirmala UI",Vrinda,system-ui,sans-serif;color:var(--ink);background:var(--cream)}
 body{margin:0;font-size:16px;line-height:1.55}
 a{color:var(--brick)}
 h1{font-size:26px;margin:0 0 4px} h2{font-size:19px;margin:26px 0 10px} h3{font-size:16px;margin:0}

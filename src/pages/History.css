@@ -6,7 +6,7 @@
   .ev.in::after{border-color:var(--brick);transform:scale(1.15)}
   .ev .txt{text-align:right}
   .ev:nth-child(even) .txt{order:2;text-align:left}
-  .ev .yr{font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(52px,7vw,96px);line-height:1;color:var(--brick)}
+  .ev .yr{font-family:var(--bn);font-size:clamp(52px,7vw,96px);line-height:1;color:var(--brick)}
   .ev h3{font-size:clamp(20px,2.2vw,26px);margin:.3em 0 .2em}
   .ev p{color:var(--muted);line-height:1.8}
   .ev .pic{aspect-ratio:4/3;border-radius:24px;background:url(/art/poster.jpg) no-repeat;background-size:260%;box-shadow:0 26px 50px rgba(60,20,15,.15);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
@@ -18,4 +18,4 @@
     .ev::after{left:14px;top:46px}
     .ev .txt,.ev:nth-child(even) .txt{order:0;text-align:left}
   }
-  .bigyear{position:fixed;right:max(16px, env(safe-area-inset-right,0px));bottom:24px;font-family:"Noto Serif Bengali","Hind Siliguri",serif;font-size:clamp(40px,6vw,80px);color:rgba(155,58,44,.12);pointer-events:none;z-index:1;font-variant-numeric:tabular-nums}
+  .bigyear{position:fixed;right:max(16px, env(safe-area-inset-right,0px));bottom:24px;font-family:var(--bn);font-size:clamp(40px,6vw,80px);color:rgba(155,58,44,.12);pointer-events:none;z-index:1;font-variant-numeric:tabular-nums}
