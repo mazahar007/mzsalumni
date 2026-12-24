@@ -141,8 +141,8 @@ export async function createSchool(canvas, { onProgress = () => {}, lite = false
   resize();
   /* keep it fluid: lower the pixel count a little when frames take too long. If two steps down bring nothing (a phone in
      battery-saver mode simply runs at 30 pictures a second) go back to the sharp picture and leave it alone. */
-  let slow = 0, fast = 0, warm = 40, cost = 1 / 60, steps = 0, from = 1, was = 0, settled = false;
-  const setScale = v => { scale = v; slow = fast = 0; warm = 20; resize(); };
+  let slow = 0, fast = 0, warm = 40, cost = 1 / 60, steps = 0, from = 1, was = 0, settled = false, resized = false;
+  const setScale = v => { scale = v; slow = fast = 0; warm = 20; resized = true; };      // takes effect right before the next picture: resizing empties the canvas
   function tune(dt) {
     if (settled || dt > .2) return; if (warm > 0) { warm--; return; }
     cost += (dt - cost) * .08;
@@ -166,6 +166,7 @@ export async function createSchool(canvas, { onProgress = () => {}, lite = false
       }
     },
     render(p, dt, { yaw = 0, pitch = 0, kick = 0, now = 0, auto = true } = {}) {
+      if (resized) { resized = false; resize(); }
       poseAt(p, pose); uTime.value += dt;
       const moved = Math.hypot(pose.x - px, pose.y - pz); px = pose.x; pz = pose.y; if (moved < 3) dist += moved;
       const sp = Math.min(1, moved / Math.max(dt, .001) / 1.2); bob += (sp - bob) * Math.min(1, dt * 4);
