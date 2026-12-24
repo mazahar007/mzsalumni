@@ -18,4 +18,4 @@ g=np.maximum(g*(1-cv2.dilate(d,np.ones((3,3)))),0)
 R(g,-2.98,-2.84,6,86,.0); R(g,-30,-15,-2,99,.8)
 d=cv2.GaussianBlur(d,(0,0),1.2); g=cv2.GaussianBlur(g,(0,0),1.2)
 im=np.dstack([n1*0+cv2.GaussianBlur(n1,(0,0),2),np.clip(d,0,1),np.clip(g,0,1)])   # BGR -> R grass, G concrete, B variation
-cv2.imwrite('web/mask.webp',(np.clip(im,0,1)*255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,92]); cv2.imwrite('out/mask.png',(np.clip(im,0,1)*255).astype(np.uint8)[::-1])
+cv2.imwrite('web/mask.webp',(np.clip(im,0,1)*255).astype(np.uint8)[::-1],[cv2.IMWRITE_WEBP_QUALITY,92]); cv2.imwrite('out/mask.png',(np.clip(im,0,1)*255).astype(np.uint8)[::-1])

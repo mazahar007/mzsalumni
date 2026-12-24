@@ -12,6 +12,10 @@ rng = np.random.default_rng(1); dead = []
 for f in bm.faces:
     q = np.array([l[u1].uv[:] for l in f.loops]); w = rng.dirichlet(np.ones(len(q))*.7, 80) @ q; ix = np.clip((w*n).astype(int), 0, n-1)
     if ind[ix[:,1], ix[:,0]].max() < .002 and f.calc_area() < .6: dead.append(f)
+# the same inside the portico's end walls: an end cap lies 1 mm behind the field wall and would flicker through it
+for f in bm.faces:
+    c = [l.vert.co for l in f.loops]
+    if f not in dead and names[f.material_index] == 'brick' and all(abs(v.x-2.6) < .0005 for v in c) and (max(v.y for v in c) < 36.06 or min(v.y for v in c) > 47.94): dead.append(f); print('cap', [tuple(round(x,3) for x in v) for v in c])
 print('dead', len(dead)); bmesh.ops.delete(bm, geom=dead, context='FACES')
 for i in json.load(open('out/uncull.json')):
     p = full.polygons[i]
