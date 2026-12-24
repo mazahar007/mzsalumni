@@ -234,7 +234,7 @@ def minar():
     cy = 92; z = .75
     box('black', -9, 9, cy-.2, cy+2.4, 0, z, skip='-z'); box('black', -9.6, 9.6, cy-1.1, cy+2.6, 0, .25, skip='-z')
     def frame(cx, w, h, t=.34):
-        for s in (-1, 1): box('whitec', *sorted((cx+s*w/2, cx+s*(w/2-t))), cy+.9, cy+1.3, z, z+h, skip='-z')
+        for s in (-1, 1): box('whitec', *sorted((cx+s*w/2, cx+s*(w/2-t))), cy+.9, cy+1.3, z, z+h-t, skip='-z')
         box('whitec', cx-w/2, cx+w/2, cy+.9, cy+1.3, z+h-t, z+h)
     for s in (-1, 1):
         frame(s*7.4, 1.5, 1.9); frame(s*5.0, 1.6, 2.6)
