@@ -48,7 +48,7 @@ def bake(obj, name, w_, h_, sun, sky, passes):
     bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active = obj; t0 = time.time()
     bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes)
     import numpy as np; a = np.zeros(w_*h_*4, np.float32); img.pixels.foreach_get(a); np.save(f'out/bk_{name}.npy', a.reshape(h_,w_,4)[...,:3].astype(np.float16)); print(name, round(time.time()-t0,1),'s max', a.max(), flush=True)
-o = bpy.data.objects['static' if what[0]=='s' else 'ground']; W_, H_ = (RES,RES) if what[0]=='s' else (RES*3//4,RES)
+o = bpy.data.objects['static' if what[0]=='s' else 'ground']; W_, H_ = (RES,RES) if what[0]=='s' else (RES*3//4,RES*4//3)
 k = what[1:]
 if k == 'sun': bake(o, what, W_, H_, True, False, {'DIRECT'})
 if k == 'sky': bake(o, what, W_, H_, False, True, {'DIRECT','INDIRECT'})

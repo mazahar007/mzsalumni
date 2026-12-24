@@ -8,10 +8,10 @@ import { poseAt } from './path.js';
 /* The school as a real 3D place. Usage:
      const w = await createSchool(canvas, { onProgress });  w.gate(leftAngle, rightAngle);  w.render(p, dt, look);  w.dispose(); */
 const EXPO = 1.5;
-const GX = [-30, 75], GY = [-30, 108];                                    // area covered by the ground maps (metres)
+const GX = [-30, 75], GY = [-30, 155];                                    // area covered by the ground maps (metres)
 const TREES = [['rain', 10.2, -9.4, 0.62, 0.3], ['round', -9.6, -5.4, 0.55, 1.2], ['rain', 14.2, 90.5, 0.66, 2.1], ['rain', -21, 20, 0.8, 0.5], ['rain', -20.5, 42, 0.75, 3.3], ['round', -19.5, 60, 0.9, 0.2], ['rain', -20, 76, 0.8, 4.1],
   ['rain', 64, 6, 0.7, 1], ['round', 65, 20, 0.9, 2], ['rain', 63, 36, 0.8, 5], ['round', 65, 51, 1, 0.6], ['rain', 64, 68, 0.72, 2.7], ['round', 64, 84, 0.9, 4], ['round', 26, 1.4, 0.62, 0.9],
-  ['rain', 39, 1.6, 0.6, 3.9], ['round', 53, 1.2, 0.7, 5.2], ['round', 34, 99.5, 0.85, 1.1], ['rain', -20.5, 93.5, 0.7, 2.2], ['round', 66.5, 98, 1, 3], ['rain', 45, 100, 0.74, 0.8], ['round', 56, 99, 0.9, 4.6]];   // same list as source/school3d/layout.py (the baked shadows belong to it)
+  ['rain', 39, 1.6, 0.6, 3.9], ['round', 53, 1.2, 0.7, 5.2], ['round', 34, 99.5, 0.85, 1.1], ['rain', 4.6, 136, 0.7, 2.2], ['round', 66.5, 98, 1, 3], ['rain', 45, 100, 0.74, 0.8], ['round', 56, 99, 0.9, 4.6]];   // same list as source/school3d/layout.py (the baked shadows belong to it)
 const FAR_TREES = [['round', -34, 100, 1, 1], ['rain', -33, 8, .8, 2], ['round', 82, 30, .9, 1], ['rain', 84, 62, .9, 3], ['round', 30, 113, 1, 2], ['rain', 52, 114, .9, 4], ['round', -26, -8, .8, 5], ['rain', 30, -24, .7, 1]];
 
 export function webglOK() {
