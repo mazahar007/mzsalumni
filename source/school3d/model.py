@@ -245,8 +245,8 @@ def minar():
     box('redt', 3.9, 7.1, 54.5, 57.7, 0, .34, skip='-z', top='whitec'); box('redt', 4.7, 6.3, 55.3, 56.9, .34, .85, skip='-z', top='redt')
     tube('steel', (5.1,56.1,.85), (5.1,56.1,8.6), .045, 10); tube('steel', (5.9,56.1,.85), (5.9,56.1,7.4), .04, 10)
 
-def academic():
-    x0, x1, y0, y1 = 17, 62, 90, 100
+def academic():                                     # two storeys, right behind the shaheed minar
+    x0, x1, y0, y1 = -18.5, 26.5, 98.5, 107.5
     n, H = 13, 3.35; V0 = y0+2.3
     for f in range(2):
         z = .35+f*H
@@ -268,7 +268,7 @@ def boundary():
         L = b-a; n = max(1, round(L/4))
         if axis == 'y': box('redp', c-.12, c+.12, a, b, 0, h, skip='-z', top='concd'); [box('redp', c-.22, c+.22, a+i*L/n-.2, a+i*L/n+.2, 0, h+.25, skip='-z', top='concd') for i in range(n+1)]
         else: box('redp', a, b, c-.12, c+.12, 0, h, skip='-z', top='concd'); [box('redp', a+i*L/n-.2, a+i*L/n+.2, c-.22, c+.22, 0, h+.25, skip='-z', top='concd') for i in range(n+1)]
-    run(24, 70, 'x', -2.9); run(-2.9, 104, 'y', 70); run(-16, 70, 'x', 104); run(-2.9, 104, 'y', -24)
+    run(24, 70, 'x', -2.9); run(-2.9, 104, 'y', 70); run(27.3, 70, 'x', 104); run(-24, -19.3, 'x', 104); run(-2.9, 104, 'y', -24)
     # goal posts
     for gy, s in ((14, 1), (82, -1)):
         for x in (32.3, 39.7): tube('whitec', (x,gy,0), (x,gy,2.44), .06, 8); tube('whitec', (x,gy,2.3), (x,gy-s*1.4,0), .03, 6)

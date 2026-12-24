@@ -9,9 +9,9 @@ R=lambda im,x0,x1,y0,y1,v:cv2.rectangle(im,P(x0,y0),P(x1,y1),v,-1)
 R(g,-30,75,-2.4,108,1.0)
 worn=np.clip((n1-.52)*6,0,1); g*=1-.8*worn                                     # worn, dry patches on the field
 for c,r in (((36,16),5),((36,80),5),((36,48),4),((3.2,33),1.6),((4.2,51),2.2)): m=np.zeros_like(g); cv2.circle(m,P(*c),int(r*sx),1,-1); g*=1-.9*cv2.GaussianBlur(m,(0,0),8)
-m=np.zeros_like(g); cv2.line(m,P(2.8,50),P(30,86),1,int(1.5*sx)); cv2.line(m,P(3,30),P(22,6),1,int(1.1*sx)); g*=1-.75*cv2.GaussianBlur(m,(0,0),5)
+m=np.zeros_like(g); cv2.line(m,P(2.8,50),P(15,88),1,int(1.5*sx)); cv2.line(m,P(3,30),P(22,6),1,int(1.1*sx)); g*=1-.75*cv2.GaussianBlur(m,(0,0),5)
 R(d,-2.76,1.42,1,91,1); cv2.fillPoly(d,[np.array([P(-2.76,9),P(-2.4,1.2),P(-1.95,-.6),P(1.95,-.6),P(3.6,1.4),P(3.6,6.6),P(1.42,10.5)])],1)
-R(d,-10,10.5,87.2,91.4,1); R(d,9,63,86.6,90,1); R(d,-13,4,34.6,49.4,1)
+R(d,-10,10.5,87.2,91.4,1); R(d,-19.5,27.5,94,99,1); R(d,-13,-9.4,87.2,99,1); R(d,9.4,13,87.2,99,1); R(d,-13,4,34.6,49.4,1)
 R(d,-30,75,-17,-5.6,.85)
 g[:P(0,-2.4)[1]]=0
 g=np.maximum(g*(1-cv2.dilate(d,np.ones((3,3)))),0)
