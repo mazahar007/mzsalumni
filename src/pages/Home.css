@@ -7,7 +7,7 @@ body{overflow-x:clip}
   .world{opacity:0;transition:opacity .9s ease;z-index:1} .world.on{opacity:1}
   .gate-sticky .vignette{z-index:2}
   .tcap,.tload{z-index:4} .gate-sticky .whiteout{z-index:5} .gate-sticky .hint{z-index:5} .skip{z-index:6}
-  .tcap{position:absolute;left:max(24px, env(safe-area-inset-left,0px));bottom:calc(max(9vh, 72px) + env(safe-area-inset-bottom,0px));color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.55)}
+  .tcap{position:absolute;left:max(24px, env(safe-area-inset-left,0px));bottom:calc(max(9vh, 72px) + env(safe-area-inset-bottom,0px));color:#fff;opacity:0;pointer-events:none;filter:drop-shadow(0 2px 10px rgba(0,0,0,.5))}   /* not text-shadow: the clipped title line would cut it to a grey box */
   .tcap small{display:inline-flex;align-items:center;gap:10px;font-size:14px;letter-spacing:.08em;opacity:.9}
   .tcap small::before{content:"";width:28px;height:2px;background:#fff}
   .tcap .tt{display:block;overflow:hidden;font-family:var(--bn);font-weight:600;font-size:clamp(38px,6vw,88px);line-height:1.2;padding-bottom:.08em}
