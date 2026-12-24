@@ -2,46 +2,24 @@ body{overflow-x:clip}
   /* ---------- HERO / GATE ---------- */
   .gate-track{height:1000vh;position:relative}
   .gate-track.short{height:520vh}
-  /* campus walk-through video (scrubbed by scroll) */
-  .tour{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;background:transparent}
-  .gate-sticky .glow{z-index:3} .tcap,.tload{z-index:4} .gate-sticky .whiteout{z-index:5} .gate-sticky .hint{z-index:5} .skip{z-index:6}
-  .tcap{position:absolute;left:max(24px, env(safe-area-inset-left,0px));bottom:calc(9vh + env(safe-area-inset-bottom,0px));color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.55)}
+  /* a still picture of the first view, replaced by the live 3D school as soon as it is ready */
+  .poster3d,.world{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+  .world{opacity:0;transition:opacity .9s ease;z-index:1} .world.on{opacity:1}
+  .gate-sticky .vignette{z-index:2}
+  .tcap,.tload{z-index:4} .gate-sticky .whiteout{z-index:5} .gate-sticky .hint{z-index:5} .skip{z-index:6}
+  .tcap{position:absolute;left:max(24px, env(safe-area-inset-left,0px));bottom:calc(max(9vh, 72px) + env(safe-area-inset-bottom,0px));color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.55)}
   .tcap small{display:inline-flex;align-items:center;gap:10px;font-size:14px;letter-spacing:.08em;opacity:.9}
   .tcap small::before{content:"";width:28px;height:2px;background:#fff}
   .tcap .tt{display:block;overflow:hidden;font-family:var(--bn);font-weight:600;font-size:clamp(38px,6vw,88px);line-height:1.2;padding-bottom:.08em}
   .tcap .tt span{display:inline-block}
   .tcap .tn{font-size:14px;opacity:.8;font-variant-numeric:tabular-nums}
-  .tload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--brick-dark);font-size:15px;opacity:0;pointer-events:none;transition:opacity .4s}
+  .tload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;background:rgba(18,9,7,.5);border-radius:999px;padding:8px 18px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .4s}
   .skip{position:absolute;left:max(16px, env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3;background:rgba(18,9,7,.45);color:#fff;border:1px solid rgba(255,255,255,.35);
     backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:inherit;font-size:14px;border-radius:999px;padding:9px 16px;cursor:pointer;transition:background .3s, opacity .4s}
   .skip:hover{background:var(--brick)}
   .gate-sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#cfd9e2}
-  .gate-bgblur{position:absolute;inset:-40px;background:url(/art/bg.webp) center/cover;filter:blur(24px) brightness(.95)}
-  .scene{
-    position:absolute;left:50%;top:50%;
-    width:max(100vw, 200vh); height:calc(max(100vw, 200vh) / 2);
-    transform:translate(-50%,-50%);
-    transform-origin:50% 50%;
-    will-change:transform;
-  }
-  @media (max-aspect-ratio: 1/1){
-    .scene{width:330vw;height:165vw}           /* phones: the gate fills more of the tall screen */
-  }
-  .scene > img.plate,.scene > canvas.plate{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .scene > canvas.plate[hidden]{display:none}
-  /* two depth layers cut from the same photo:
-     far  = everything seen through the arch (gate removed, courtyard filled in)
-     near = arch, walls and gate leaves, with the arch opening cut out          */
-  #near{z-index:2}
-  .leaves{position:absolute;inset:0;perspective:1400px;perspective-origin:50.2% 70%}
-  .leaf{position:absolute;top:56.47%;height:29.41%;will-change:transform}
-  .leaf img{width:100%;height:100%}
-  .leaf.l{left:36.765%;width:13.235%;transform-origin:0% 50%}
-  .leaf.r{left:50%;width:13.75%;transform-origin:100% 50%}
-  .glow{position:absolute;left:50%;top:52%;width:130vmax;height:130vmax;border-radius:50%;pointer-events:none;opacity:0;
-    background:radial-gradient(circle, rgba(250,226,214,.98) 0%, rgba(236,190,172,.85) 25%, rgba(214,140,118,.45) 45%, rgba(197,106,90,0) 68%)}
   .whiteout{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 60%, #ecc7ba, var(--blush) 60%);opacity:0;pointer-events:none}
-  .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.28))}
+  .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, transparent 60%, rgba(20,10,6,.22))}
 
   .hint{
     position:absolute;left:50%;bottom:5vh;transform:translateX(-50%);
@@ -181,37 +159,6 @@ body{overflow-x:clip}
     .skip{padding:9px 16px;font-size:14px}
   }
 
-  /* ---------- gate realism ---------- */
-  .leaf{transform-style:preserve-3d}
-  .leaf img{display:block}
-  /* light and shade painted only on the metal (masked by the leaf's own shape) */
-  .lsh{position:absolute;inset:0;pointer-events:none;--dk:0;--sh:0;--sp:110%;
-    background:
-      linear-gradient(100deg, transparent calc(var(--sp) - 10%), rgba(255,247,232,var(--sh)) var(--sp), transparent calc(var(--sp) + 10%)),
-      linear-gradient(var(--dir), rgba(24,14,10,calc(var(--dk) * 1.3)) 0%, rgba(24,14,10,var(--dk)) 40%, rgba(24,14,10,calc(var(--dk) * .55)) 100%);
-    -webkit-mask:var(--m) center/100% 100% no-repeat;mask:var(--m) center/100% 100% no-repeat}
-  .leaf.l .lsh{--m:url(/art/leaf-l.webp);--dir:90deg}
-  .leaf.r .lsh{--m:url(/art/leaf-r.webp);--dir:270deg}
-  /* the leaf has thickness: a painted steel edge along the free side */
-  .ledge{position:absolute;top:0;bottom:0;width:2.6%;background:linear-gradient(90deg,#7d7a73,#e7e4dc 45%,#a7a399);pointer-events:none}
-  .leaf.l .ledge{right:0;transform-origin:100% 50%;transform:rotateY(-90deg)}
-  .leaf.r .ledge{left:0;transform-origin:0 50%;transform:rotateY(90deg)}
-  /* markers the script reads to know where the leaf's foot is on screen */
-  .pt{position:absolute;bottom:0;width:1px;height:1px;pointer-events:none}
-  .leaf.l .pt.hb,.leaf.r .pt.fb{left:0}
-  .leaf.l .pt.fb,.leaf.r .pt.hb{right:0}
-  /* daylight pouring through the first crack of the opening gate */
-  .gapl{position:absolute;left:50%;top:56.47%;height:29.41%;width:0;transform:translateX(-50%);opacity:0;pointer-events:none;
-    background:linear-gradient(90deg,transparent,rgba(255,240,214,.7) 30%,#fffaf0 50%,rgba(255,240,214,.7) 70%,transparent);
-    filter:blur(2.5px);mix-blend-mode:screen;box-shadow:0 0 22px 6px rgba(255,236,205,.45)}
-  .gfx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-  #near{z-index:2} .gfx{z-index:2}
-
   /* phones: the welcome screen waits for a tap (that tap is what allows sound) instead of letting the page scroll underneath */
   .intro{touch-action:none}
-  /* phones (portrait): show the whole campus video, filled above and below with a blurred moving copy of it */
-  .tourbg{position:absolute;inset:0;width:100%;height:100%;z-index:3;opacity:0;pointer-events:none;
-    filter:blur(16px) brightness(.72) saturate(1.15);transform:scale(1.2)}
-  @media (orientation:portrait){
-    .tour{object-fit:contain}
-  }
+

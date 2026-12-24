@@ -1,0 +1,11 @@
+3D school (home page)
+
+Model, light maps and layout: made for this site from photographs of Mymensingh Zilla School.
+Wall, concrete, plaster, brick and soil textures: Poly Haven (polyhaven.com), CC0
+  painted_worn_brick, white_plaster_02, white_plaster_rough_01, damaged_plaster, dirty_concrete,
+  concrete_floor_worn_001, concrete_wall_008, gravelly_sand, park_dirt
+Sky: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", CC0
+Grass: ambientCG (ambientcg.com) Grass004, CC0
+Trees, leaves and bark: ez-tree by Daniel Greenheck, MIT licence
+  Copyright (c) 2024 Daniel Greenheck - https://github.com/dgreenheck/ez-tree
+3D engine: three.js, MIT licence

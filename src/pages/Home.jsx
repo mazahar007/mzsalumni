@@ -7,9 +7,9 @@ import { useContent, useSettings } from '../lib/content.js';
 import { publicProfiles } from '../lib/api.js';
 import { bn, clamp, seg, ease, dateParts, reduced as isReduced } from '../lib/util.js';
 import { THIS_YEAR, FIRST_YEAR } from '../data/constants.js';
-import { createParallax } from '../lib/depthParallax.js';
+import { STOPS } from '../lib/school3d/path.js';
 
-/* ---- the gate-opening hero: scroll-driven layers, sound and the campus tour video ---- */
+/* ---- the gate-opening hero: a walk through the 3D school, with sound ---- */
 function useHero() {
   useEffect(() => {
   let dead = false; const offs = [];
@@ -17,13 +17,7 @@ function useHero() {
 
   const $ = id => document.getElementById(id);
   const nav = document.getElementById('nav');
-  const track = $('home'), far = $('far'), near = $('near'), leafL = $('leafL'), leafR = $('leafR'),
-        whiteout = $('whiteout'), hint = $('hint'), glow = $('glow'),
-        vignette = $('vignette'), gapl = $('gapl'), gfx = $('gfx'), g2 = gfx.getContext('2d');
-  const reduced = isReduced(), fine = matchMedia('(pointer:fine)').matches;
-  const ptsOf = el => ({ hb: el.querySelector('.pt.hb'), fb: el.querySelector('.pt.fb'), sh: el.querySelector('.lsh') });
-  const PL = ptsOf(leafL), PR = ptsOf(leafR);
-
+  const reduced = isReduced();
 
   /* ================= MUSIC: the school song, from the moment the gate is open until the page itself appears ================= */
   const Music = {
@@ -109,7 +103,7 @@ function useHero() {
       const moving = speed > .015 && open > .003 && open < .997;
       if (moving){
         this.idle = 0;
-        if (a.paused){
+        if (a.paused && (speed > .05 || open < .1)){   // a tiny wobble at the stopper must not start the creak again
           const dur = a.duration || 5.7;
           a.currentTime = dir >= 0 ? Math.min(dur - .8, open * (dur - .8)) : Math.max(0, (1 - open) * (dur - .8));
           a.play().catch(() => {});
@@ -155,50 +149,15 @@ function useHero() {
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => on(window, ev, unlock, { passive: true }));
 
 
-  /* ================= SCROLL ANIMATION ================= */
-  let target = 0, current = 0, lastOpen = 0, clicked = false, slammed = false;
+  /* ================= SCROLL ANIMATION =================
+     One continuous walk through a real 3D school (src/lib/school3d): the gate swings open, we step through the arch,
+     along the veranda, through the portico and out onto the field. The scroll moves the visitor, nothing is a video. */
+  const track = $('home'), canvas = $('world'), poster = $('poster3d'), whiteout = $('whiteout'), hint = $('hint'), vignette = $('vignette'),
+        tcap = $('tcap'), tcapT = $('tcapT'), tcapN = $('tcapN'), tload = $('tload'), skipBtn = $('skip');
+  let target = 0, current = 0, vel = 0, navShown = false, capIdx = -1, world = null, failed = false, loaded = 0;
 
-  function progress(){
-    const r = track.getBoundingClientRect();
-    const total = track.offsetHeight - innerHeight;
-    return clamp(-r.top / total);
-  }
+  function progress(){ const r = track.getBoundingClientRect(); return clamp(-r.top / (track.offsetHeight - innerHeight)); }
 
-  // move a layer so that rect R (fractions of the photo) ends up covering the screen
-  function frame_to(el, R, t, mult = 1, extra = 1, bob = 0){
-    const W = el.offsetWidth, H = el.offsetHeight;
-    const need = Math.max(innerWidth / (W*R[2]), innerHeight / (H*R[3])) * 1.03;
-    const s = (1 + t * (need*mult - 1)) * extra;
-    const ox = (R[0] + R[2]/2 - .5) * W, oy = (R[1] + R[3]/2 - .5) * H;
-    el.style.transform = `translate(-50%, calc(-50% + ${bob.toFixed(2)}px)) scale(${s.toFixed(4)}) translate(${(-ox*t).toFixed(1)}px, ${(-oy*t).toFixed(1)}px)`;
-  }
-  const OPENING = [.3654, .4412, .2713, .4176];   // inside of the arch, below the curve
-
-  // move a layer toward the arch opening; S = how much closer it gets (near things grow more)
-  function push(el, t, S, bob = 0, bx = 0){
-    const W = el.offsetWidth, H = el.offsetHeight, R = OPENING;
-    const s = 1 + t * (S - 1);
-    const ox = (R[0] + R[2]/2 - .5) * W, oy = (R[1] + R[3]/2 - .5) * H;
-    const lc = el.offsetTop - el.parentElement.clientHeight / 2;
-    el.style.transform = `translate(calc(-50% + ${bx.toFixed(2)}px), calc(-50% + ${bob.toFixed(2)}px)) scale(${s.toFixed(4)}) translate(${(-ox*t).toFixed(1)}px, ${(-(oy + lc / S)*t).toFixed(1)}px)`;
-  }
-
-  /* ---------- campus tour video ---------- */
-  const tourbg = $('tourbg'), bgx = tourbg.getContext('2d'); let bgT = -1;
-  const tour = $('tour'), tcap = $('tcap'), tcapT = $('tcapT'), tcapN = $('tcapN'), tload = $('tload');
-  const STOPS = [[1.15, 'প্রবেশপথ'], [4.5, 'খিলানের বারান্দা'], [9.5, 'খেলার মাঠ'], [14.5, 'একাডেমিক ভবন'], [19.6, 'মূল ভবন']];
-  const saveData = navigator.connection && navigator.connection.saveData;
-  let tourOn = !saveData && !reduced, tourReady = false, capIdx = -1;
-  if (!tourOn) track.classList.add('short');
-  function loadTour(){
-    if (!tourOn || tour.src) return;
-    tour.src = innerWidth <= 760 ? '/video/tour-m.mp4' : '/video/tour.mp4';
-    tour.preload = 'auto'; tour.load();
-    tour.addEventListener('loadeddata', () => { tourReady = true; tour.currentTime = .65; }, { once: true });
-    tour.addEventListener('error', () => { tourOn = false; track.classList.add('short'); }, { once: true });
-  }
-  // load the video quietly while people look at the gate
-  const tl = setTimeout(loadTour, 900); offs.push(() => clearTimeout(tl));
   function setCaption(i){
     if (i === capIdx) return; capIdx = i;
     const t = STOPS[i][1];
@@ -215,198 +174,94 @@ function useHero() {
     } else { tcapT.replaceChildren(nu); }
   }
 
-
-  function render(p){
-    // ---- timeline (p = 0…1 over the hero) ----
-    // gate part (first 42% of the scroll, or all of it without the video):
-    //   gate swings open → walk up to the arch → everything goes soft → brick-coloured light
-    // tour part: the campus walk-through video plays with the scroll, captions float in, then fade into the page
-    const G = tourOn ? .42 : 1;
-    const q = clamp(p / G);
-    const open = ease(seg(q, .03, .40));
-
-    const t = ease(seg(q, .20, .78));
-    const portrait = innerWidth <= innerHeight;
-    const bob = Math.sin(q * 80) * 3 * seg(q, .25, .85);
-    push(near, t, portrait ? 1.9 : 2.1, bob * 1.4 + cam.y, cam.x);
-    // once we are through the gate everything slowly goes out of focus
-    const blur = Math.pow(seg(q, .66, .95), 1.6);   // only once we are really inside the arch
-    const mb = cam.mb;                              // a touch of motion blur while the camera moves fast
-    near.style.filter = (t > .01 || mb > .05) ? `brightness(${(1 - .5 * t).toFixed(3)}) saturate(${(1 - .25 * t).toFixed(3)}) blur(${(blur * 18 + mb).toFixed(2)}px)` : '';
-    push(far, t, portrait ? 1.9 : 2.1, bob * 1.4 + cam.y, cam.x);   // same move as the arch, so nothing behind the arch edge is ever uncovered
-    drawDepth(t);                                   // …while inside the photo, near things outgrow far ones
-    // the eyes adjust: stepping out of the shade of the arch, the courtyard is briefly brighter
-    const adapt = Math.sin(Math.PI * seg(q, .55, .92)) * .16;
-    far.style.filter = (blur > .005 || adapt > .005 || mb > .05) ? `brightness(${(1 + adapt).toFixed(3)}) blur(${(blur * 12 + mb * .6).toFixed(2)}px)` : '';
-    let g = seg(q, .72, .96);
-    let fade;
-
-    if (tourOn){
-      // the video comes out of the light
-      const vin = tourReady ? seg(p, .37, .43) : 0;
-      g = g * (1 - .92 * vin);
-      tour.style.opacity = vin.toFixed(3);
-      // tall phone screens: the whole (wide) video is shown, with a soft moving blur of itself filling above and below
-      const tall = innerWidth < innerHeight;
-      tourbg.style.opacity = tall ? vin.toFixed(3) : 0;
-      if (tall && tourReady && vin > 0 && tour.currentTime !== bgT) { try { bgx.drawImage(tour, 0, 0, 48, 27); bgT = tour.currentTime; } catch (e) { /* not decodable yet */ } }
-      tour.style.filter = vin < 1 ? `brightness(${(1 + .7 * (1 - vin)).toFixed(3)}) blur(${(10 * (1 - vin)).toFixed(1)}px)` : '';
-      if (tourReady && tour.duration){
-        // the video opens just inside the 3D school gate (0.65 s), looking down the walkway,
-        // "প্রবেশপথ" appears half a second later, then the rest of the walk follows the scroll
-        const T0 = .65, T1 = 1.35, end = tour.duration - .06;
-        const want = p < .52 ? T0 + (T1 - T0) * seg(p, .43, .52) : T1 + (end - T1) * seg(p, .52, .93);
-        if (!tour.seeking && Math.abs(tour.currentTime - want) > .03) tour.currentTime = want;
-        let i = 0; STOPS.forEach((st, k) => { if (want >= st[0]) i = k; }); setCaption(i);
-        tcap.style.opacity = (clamp((want - STOPS[0][0]) / .25) * (1 - seg(p, .9, .94))).toFixed(3);
-      } else tcap.style.opacity = 0;
-      tload.style.opacity = (!tourReady && p > .38 && p < .93) ? 1 : 0;
-      if (p > .3) loadTour();
-      fade = seg(p, .93, .985);
-    } else {
-      fade = seg(q, .82, .95);
-    }
-    glow.style.opacity = g.toFixed(3);
-    glow.style.transform = `translate(-50%,-50%) scale(${(.4 + 1.4 * seg(q, .55, .88)).toFixed(3)})`;
-
+  /* everything drawn on top of the 3D view; returns how far the gate should be open (0…1) */
+  function overlay(p){
+    const open = ease(seg(p, failed ? .03 : .015, failed ? .40 : .165)), fade = failed ? seg(p, .70, .95) : seg(p, .945, .995);
+    if (!failed && world){
+      let i = 0; STOPS.forEach((st, k) => { if (p >= st[0]) i = k; }); setCaption(i);
+      tcap.style.opacity = (seg(p, STOPS[0][0] - .02, STOPS[0][0]) * (1 - seg(p, .925, .955))).toFixed(3);
+    } else tcap.style.opacity = 0;
+    if (failed) poster.style.transform = `scale(${(1 + .35 * ease(p)).toFixed(4)})`;
+    tload.style.opacity = !world && !failed && p > .012 && p < .94 ? 1 : 0;
     vignette.style.opacity = (1 - fade).toFixed(3);
     whiteout.style.opacity = fade.toFixed(3);
-    hint.style.opacity = p < .03 ? 1 : 0;
+    hint.style.opacity = p < .02 ? 1 : 0;
     skipBtn.style.opacity = p > .9 ? 0 : 1; skipBtn.style.pointerEvents = p > .9 ? 'none' : '';
-
-    // menu + content come in one by one after the walk-through
-    const showNav = (tourOn ? p > .96 : p > .92) || track.getBoundingClientRect().bottom < innerHeight;
+    // menu + content come in one by one after the walk
+    const showNav = p > (failed ? .92 : .965) || track.getBoundingClientRect().bottom < innerHeight;
     setNav(showNav); navShown = showNav;
-
     return open;
   }
-  const skipBtn = $('skip');
-  skipBtn.addEventListener('click', () => { document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); });
-
+  skipBtn.onclick = () => { document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); };
 
   function setNav(on){ if (!nav) return; nav.classList.toggle('hidden-top', !on); if (on) nav.classList.remove('wait'); }
   // arriving from another page (index.html#welcome): skip the intro overlay
   if (location.hash === '#welcome'){ intro.classList.add('hide'); }
   $('soundToggle').hidden = false;
 
-  /* ---------- depth: the courtyard seen through the arch moves like a real 3D place ---------- */
-  let px = null;
-  const farImg = far.querySelector('img.plate'), farGL = $('farGL');
-  const ptr = { x: 0, y: 0, sx: 0, sy: 0 };
+  /* ---------- the 3D world loads while people look at a still picture of the very same view ---------- */
+  function noWorld(){ failed = true; world = null; canvas.classList.remove('on'); track.classList.add('short'); }
+  const conn = navigator.connection || {};
+  if (reduced || conn.saveData) noWorld();
+  else import('../lib/school3d/world.js').then(m => {
+    if (dead) return; if (!m.webglOK()) return noWorld();
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!dead) noWorld(); }, { once: true });
+    return m.createSchool(canvas, { onProgress: v => { loaded = v; tload.textContent = 'ভেতরে যাচ্ছি… ' + bn(Math.round(v * 100)) + '%'; } })
+      .then(w => { if (dead) { w.dispose(); return; } world = w; w.resize(); canvas.classList.add('on'); });
+  }).catch(e => { console.warn('3D view unavailable', e); if (!dead) noWorld(); });
+  let vw = innerWidth, vh = canvas.clientHeight;
+  on(window, 'resize', () => { if (world && (innerWidth !== vw || canvas.clientHeight !== vh)) { vw = innerWidth; vh = canvas.clientHeight; world.resize(); } });
+  const ptr = { x: 0, y: 0, sx: 0, sy: 0 };                              // looking around a little with the mouse
   on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { ptr.x = e.clientX / innerWidth - .5; ptr.y = e.clientY / innerHeight - .5; } }, { passive: true });
-  if (!reduced) createParallax(farGL, '/art/far-full.jpg', '/art/far-depth.png', [.501, .65]).then(o => {
-    if (dead || !o) return;
-    px = o; farGL.hidden = false; farImg.style.visibility = 'hidden';
-  }).catch(() => {});
-  function drawDepth(t){
-    if (!px) return;
-    if (px.lost) { px = null; farGL.hidden = true; farImg.style.visibility = ''; return; }
-    ptr.sx += (ptr.x - ptr.sx) * .06; ptr.sy += (ptr.y - ptr.sy) * .06;
-    const look = 1 - .6 * t;                        // looking around matters most while we stand at the gate
-    px.draw(.5 * t, ptr.sx * .022 * look + cam.x * .0007, ptr.sy * .014 * look + cam.y * .0007);
-  }
 
   /* ---------- the leaves are heavy: they follow the scroll through a spring, overshoot a little and bang into their stoppers ---------- */
-  const MAXA = 108, STOP = 111;
-  const LS = { a: 0, v: 0, k: 70 }, RS = { a: 0, v: 0, k: 58 };       // the right leaf is a little heavier
-  const cam = { x: 0, y: 0, mb: 0, kick: 0 };
-  let navShown = false, lastT = performance.now(), lastCur = 0, rest = true, lastClack = 0;
+  const MAXA = 96, STOP = 98;
+  const LS = { a: 0, v: 0, k: 26 }, RS = { a: 0, v: 0, k: 21 };       // the right leaf is a little heavier
+  let kick = 0, lastT = performance.now(), rest = true, lastClack = 0;
   function step(s, T, dt){
-    const c = 2 * Math.sqrt(s.k) * .6;                                // slightly under-damped
+    const c = 2 * Math.sqrt(s.k) * .78;
     s.v += ((T - s.a) * s.k - s.v * c) * dt; s.a += s.v * dt;
     let hit = 0;
     if (s.a > STOP){ hit = Math.abs(s.v); s.a = STOP; s.v = -s.v * .3; }
     else if (s.a < 0){ hit = Math.abs(s.v) * .4; s.a = 0; s.v = -s.v * .15; }
     return hit;
   }
-  // light and shade on a leaf: the face turns away from the light, a sheen slides across the bars
-  function shade(P, a){
-    const o = clamp(a / MAXA);
-    P.sh.style.setProperty('--dk', (.5 * Math.sin(o * Math.PI / 2)).toFixed(3));
-    P.sh.style.setProperty('--sh', (.38 * Math.sin(Math.PI * seg(o, .1, .6))).toFixed(3));
-    P.sh.style.setProperty('--sp', (110 - 130 * seg(o, .1, .6)).toFixed(1) + '%');
-  }
-  function drawGate(aL, aR){
-    leafL.style.transform = `rotateY(${(-aL).toFixed(2)}deg)`;
-    leafR.style.transform = `rotateY(${aR.toFixed(2)}deg)`;
-    shade(PL, aL); shade(PR, aR);
-    const o = clamp((aL + aR) / 2 / MAXA), ang = Math.min(90, (aL + aR) / 2) * Math.PI / 180;
-    gapl.style.width = (27 * (1 - Math.cos(ang))).toFixed(2) + '%';                  // the gap between the leaves
-    gapl.style.opacity = (.85 * seg(o, 0, .03) * (1 - seg(o, .12, .4))).toFixed(3);   // daylight pours through the first crack
-  }
-  // dust kicked up at the foot of the moving leaves, and the leaves' shadows on the ground
-  const dust = [];
-  function sizeGfx(){ const d = Math.min(2, devicePixelRatio || 1); gfx.width = innerWidth * d; gfx.height = innerHeight * d; g2.setTransform(d, 0, 0, d, 0, 0); }
-  sizeGfx(); on(window, 'resize', sizeGfx);
-  const ptc = el => { const r = el.getBoundingClientRect(); return [r.left, r.top]; };
-  function drawGfx(dt, visible){
-    g2.clearRect(0, 0, innerWidth, innerHeight);
-    if (!visible) { dust.length = 0; return; }
-    [[LS, PL], [RS, PR]].forEach(([S, P]) => {
-      const o = clamp(S.a / MAXA); if (o < .02) return;
-      const h = ptc(P.hb), f = ptc(P.fb), len = Math.hypot(f[0] - h[0], f[1] - h[1]);
-      // ground shadow: a soft band from the hinge to the free edge, thrown a little toward the viewer
-      const dx = -len * .18, dy = len * .16, alpha = .32 * seg(o, .02, .3);
-      g2.save(); g2.globalCompositeOperation = 'multiply';
-      for (let i = 3; i >= 1; i--) {                 // three passes = soft edge without canvas filters
-        const k = i / 3;
-        g2.fillStyle = `rgba(40,24,16,${(alpha / 3).toFixed(3)})`;
-        g2.beginPath(); g2.moveTo(h[0], h[1]); g2.lineTo(f[0], f[1]); g2.lineTo(f[0] + dx * k, f[1] + dy * k); g2.lineTo(h[0] + dx * k * .6, h[1] + dy * k * .6); g2.closePath(); g2.fill();
-      }
-      g2.restore();
-      // dust where the free edge scrapes the ground
-      const sp = Math.abs(S.v);
-      if (sp > 25 && o < .95 && dust.length < (fine ? 90 : 40)) {
-        const n = Math.min(5, sp / 30);
-        for (let i = 0; i < n; i++) dust.push({ x: f[0] + (Math.random() - .5) * 14, y: f[1] - Math.random() * 6, vx: (Math.random() - .5) * 26 + (S === LS ? -8 : 8), vy: -10 - Math.random() * 26, r: 1.4 + Math.random() * 2.6, life: 0, max: 1.4 + Math.random() * 1.6 });
-      }
-    });
-    for (let i = dust.length - 1; i >= 0; i--) {
-      const d = dust[i]; d.life += dt; if (d.life > d.max) { dust.splice(i, 1); continue; }
-      d.vx *= .985; d.vy = d.vy * .985 - 4 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
-      const k = d.life / d.max, a = .5 * Math.sin(Math.PI * k);
-      g2.fillStyle = `rgba(176,152,126,${a.toFixed(3)})`; g2.beginPath(); g2.arc(d.x, d.y, d.r * (1 + k), 0, 6.283); g2.fill();
-    }
-  }
 
   function frame(){
     if (dead) return;
-    const now = performance.now(), dt = Math.min(1 / 30, (now - lastT) / 1000); lastT = now;
+    requestAnimationFrame(frame);
+    const now = performance.now(), real = (now - lastT) / 1000, dt = Math.min(1 / 20, real); lastT = now;
+    // the walk follows the scroll like a person with weight: speeds up and slows down softly, never jumps
     target = progress();
-    current += (target - current) * 0.12;           // smooth inertia
-    if (Math.abs(target-current) < .0002) current = target;
+    const W = 7.5, n = Math.max(1, Math.ceil(dt / .008)), h = dt / n;
+    for (let i = 0; i < n; i++) { vel += ((target - current) * W * W - 2 * W * vel) * h; current += vel * h; }
+    if (Math.abs(target - current) < 1e-5 && Math.abs(vel) < 1e-5) { current = target; vel = 0; }
+    current = clamp(current);
 
-    // camera: impact kick after a bang + a faint hand-held drift while walking + motion blur when fast
-    const camSpeed = Math.abs(current - lastCur) / dt; lastCur = current;
-    cam.kick *= Math.exp(-dt * 7);
-    const walk = Math.min(1, camSpeed * 4);
-    cam.x = cam.kick * Math.sin(now * .053) + walk * .7 * Math.sin(now * .0021);
-    cam.y = cam.kick * Math.cos(now * .047) + walk * .5 * Math.sin(now * .0017 + 1);
-    cam.mb = fine ? Math.min(1.6, Math.max(0, camSpeed - .05) * 6) : 0;
-
-    const open = render(current);
-    const T = open * MAXA;
+    const T = overlay(current) * MAXA;
     const hit = Math.max(step(LS, T, dt), step(RS, T, dt));
-    if (hit > 25) { Sfx.thunk(hit / 160); cam.kick = Math.min(6, cam.kick + hit / 30); }
+    kick *= Math.exp(-dt * 7);
+    if (hit > 12) { Sfx.thunk(hit / 80); kick = Math.min(3.5, kick + hit / 22); }
     // the latch lets go when a closed gate starts to move
     if (rest && (LS.a > 1.2 || RS.a > 1.2) && now - lastClack > 1500) { Sfx.clack(); lastClack = now; }
     rest = LS.a < .4 && RS.a < .4;
-    drawGate(LS.a, RS.a);
-    drawGfx(dt, current < .5);
+
+    if (world && current < .998 && !document.hidden && track.getBoundingClientRect().bottom > 0) {
+      const f = 1 - Math.exp(-dt * 4); ptr.sx += (ptr.x - ptr.sx) * f; ptr.sy += (ptr.y - ptr.sy) * f;
+      world.gate(LS.a, RS.a, dt);
+      world.render(current, Math.min(real, .25), { yaw: ptr.sx * .10, pitch: -ptr.sy * .05, kick, now });
+    }
 
     const avgA = (LS.a + RS.a) / 2, avgV = (LS.v + RS.v) / 2;
     Sound.update(Math.abs(avgV) / MAXA, avgA / MAXA, avgV);
     // the song plays while we stand inside the open gate (also when scrolling back up from the site) and dies away on entering the site
-    Music.want(avgA > 95 && !navShown && !document.hidden);
-    lastOpen = open;
-    requestAnimationFrame(frame);
+    Music.want(avgA > 85 && !navShown && !document.hidden);
   }
 
-  if (reduced){ render(1); drawGate(MAXA, MAXA); setNav(true); }
+  if (reduced){ overlay(1); whiteout.style.opacity = 0; setNav(true); }
   else requestAnimationFrame(frame);
 
-
-  return () => { dead = true; offs.forEach(f => f()); Sound.on = false; if (Sound.el) Sound.el.pause(); clearTimeout(Music.tm); if (Sound.song) Sound.song.pause(); if (Sound.ctx) Sound.ctx.close().catch(() => {}); if (px) px.destroy(); try { tour.pause(); tour.removeAttribute('src'); tour.load(); } catch (e) { /* ignore */ } };
+  return () => { dead = true; offs.forEach(f => f()); Sound.on = false; if (Sound.el) Sound.el.pause(); clearTimeout(Music.tm); if (Sound.song) Sound.song.pause(); if (Sound.ctx) Sound.ctx.close().catch(() => {}); if (world) world.dispose(); };
   }, []);
 }
 
@@ -513,21 +368,9 @@ export default function Home() {
 
       <div className="gate-track" id="home">
         <div className="gate-sticky">
-          <div className="gate-bgblur"></div>
-          <div className="scene" id="far"><img className="plate" src="/art/far-full.jpg" alt="" /><canvas className="plate" id="farGL" hidden></canvas></div>
-          <div className="scene" id="near">
-            <img className="plate" src="/art/near.webp" alt="ময়মনসিংহ জিলা স্কুলের প্রধান ফটক" />
-            <div className="leaves">
-              <div className="gapl" id="gapl"></div>
-              <div className="leaf l" id="leafL"><img src="/art/leaf-l.webp" alt="" /><i className="lsh"></i><i className="ledge"></i><i className="pt hb"></i><i className="pt fb"></i></div>
-              <div className="leaf r" id="leafR"><img src="/art/leaf-r.webp" alt="" /><i className="lsh"></i><i className="ledge"></i><i className="pt hb"></i><i className="pt fb"></i></div>
-            </div>
-          </div>
-          <canvas className="gfx" id="gfx" aria-hidden="true"></canvas>
+          <picture><source media="(max-aspect-ratio: 1/1)" srcSet="/school3d/poster-m.webp" /><img className="poster3d" id="poster3d" src="/school3d/poster.webp" alt="ময়মনসিংহ জিলা স্কুলের প্রধান ফটক" fetchPriority="high" /></picture>
+          <canvas className="world" id="world" aria-hidden="true"></canvas>
           <div className="vignette" id="vignette"></div>
-          <div className="glow" id="glow"></div>
-          <canvas className="tourbg" id="tourbg" width="48" height="27" aria-hidden="true"></canvas>
-          <video className="tour" id="tour" muted playsInline preload="none" poster="/video/tour-poster.jpg" aria-hidden="true"></video>
           <div className="tcap" id="tcap"><small>ক্যাম্পাস ভ্রমণ</small><span className="tt" id="tcapT"><span>প্রবেশপথ</span></span><span className="tn" id="tcapN">০১ / ০৫</span></div>
           <div className="tload" id="tload">ভেতরে যাচ্ছি…</div>
           <div className="whiteout" id="whiteout"></div>
