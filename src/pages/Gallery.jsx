@@ -145,7 +145,7 @@ export default function Gallery() {
         <canvas ref={cv} aria-label="স্মৃতির সুড়ঙ্গের থ্রিডি হলঘর" />
         {!inside && <div className="hall-in">
           <Split as="h1">স্মৃতির সুড়ঙ্গ</Split>
-          <p>আট দশকের আটটি কক্ষ। হেঁটে হেঁটে দেখুন আপনার ব্যাচের ছবি।</p>
+          <p>{state === 'none' ? 'ব্যাচ ধরে সাজানো আমাদের সবার ছবি।' : 'আট দশকের আটটি কক্ষ। হেঁটে হেঁটে দেখুন আপনার ব্যাচের ছবি।'}</p>
           <div className="hall-go">
             {state !== 'none' && <button className="btn" disabled={state !== 'ready'} onClick={enter}>{state === 'ready' ? (want ? `ব্যাচ ${bn(want)}-এর দেয়ালে যান →` : 'ভেতরে ঢুকুন →') : `সাজানো হচ্ছে… ${bn(Math.round(prog * 100))}%`}</button>}
             <a className="btn ghost" href="#all" onClick={e => { e.preventDefault(); document.getElementById('all').scrollIntoView({ behavior: isReduced() ? 'auto' : 'smooth' }); }}>সব ছবি এক পাতায়</a>

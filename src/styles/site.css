@@ -125,7 +125,7 @@ h2.title{font-size:clamp(30px,4.6vw,52px);line-height:1.2;margin:.25em 0 .45em}
 .magnet{display:inline-block;will-change:transform}
 
 /* word-by-word masked reveal */
-.split .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.1em;margin-bottom:-.1em}
+.split .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.3em 0 .1em;margin:-.3em 0 -.1em}
 .split .w > span{display:inline-block;transform:translateY(110%) rotate(5deg);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
 .split.in .w > span{transform:none}
 .js-off .split .w > span{transform:none}
