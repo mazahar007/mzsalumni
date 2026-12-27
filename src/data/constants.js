@@ -33,7 +33,7 @@ export const NAV = [
   { to: '/events', label: 'ইভেন্ট', key: 'events' },
   { to: '/notice', label: 'নোটিশ', key: 'notice' },
   { label: 'গ্যালারি', items: [
-    { to: '/gallery', label: 'স্মৃতির সুড়ঙ্গ', key: 'gallery' },
+    { to: '/gallery', label: 'স্মৃতির হলঘর', key: 'gallery' },
     { to: '/upload', label: 'ছবি পাঠান', key: 'upload' }] },
   { to: '/contact', label: 'যোগাযোগ', key: 'contact' }
 ];

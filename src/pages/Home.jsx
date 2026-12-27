@@ -265,7 +265,7 @@ function useHero() {
   }, []);
 }
 
-const EXPLORE = [['/alumni', 'অ্যালামনাই', 'পরিষদের পরিচিতি, উদ্দেশ্য ও কমিটি', '50% 25%'], ['/gallery', 'স্মৃতির সুড়ঙ্গ', '৩D গ্যালারিতে ব্যাচ ধরে সময়ের পেছনে হাঁটুন', '45% 62%'],
+const EXPLORE = [['/alumni', 'অ্যালামনাই', 'পরিষদের পরিচিতি, উদ্দেশ্য ও কমিটি', '50% 25%'], ['/gallery', 'স্মৃতির হলঘর', '৩D গ্যালারিতে ব্যাচ ধরে সময়ের পেছনে হাঁটুন', '45% 62%'],
   ['/directory', 'ডিরেক্টরি', 'নাম, ব্যাচ বা পেশা দিয়ে বন্ধু খুঁজুন', '15% 50%'], ['/events', 'ইভেন্ট', 'পুনর্মিলনী ও আসন্ন অনুষ্ঠান', '80% 55%'],
   ['/notice', 'নোটিশ', 'সর্বশেষ ঘোষণা ও বিজ্ঞপ্তি', '60% 80%'], ['/register', 'নিবন্ধন', 'পরিবারের অংশ হোন', '90% 20%']];
 const money = n => '৳ ' + bn(Number(n || 0).toLocaleString('en-IN'));
@@ -386,7 +386,7 @@ export default function Home() {
           <Reveal as="p" className="lead">ময়মনসিংহ জিলা স্কুলের প্রাক্তন শিক্ষার্থীদের মিলনমেলা। পুরনো বন্ধুদের খুঁজে নাও, ব্যাচের স্মৃতি দেখো, আর পুনর্মিলনীতে যোগ দাও।</Reveal>
           <Reveal className="cta-row">
             <span className="magnet"><Magnet as={TLink} className="btn" to="/register" pad={60} strength={4}>নিবন্ধন করুন</Magnet></span>
-            <span className="magnet"><Magnet as={TLink} className="btn ghost" to="/gallery" pad={60} strength={4}>স্মৃতির সুড়ঙ্গে চলুন</Magnet></span>
+            <span className="magnet"><Magnet as={TLink} className="btn ghost" to="/gallery" pad={60} strength={4}>স্মৃতির হলঘরে চলুন</Magnet></span>
           </Reveal>
           <div className="stats">
             <Reveal className="stat"><b><CountUp to={1853} /></b><span>প্রতিষ্ঠাকাল</span></Reveal>

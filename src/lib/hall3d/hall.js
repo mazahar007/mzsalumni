@@ -156,27 +156,27 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
   { const pm = new THREE.PMREMGenerator(renderer); scene.updateMatrixWorld(true); const e = pm.fromScene(scene, .02, .1, 40, { position: new THREE.Vector3(0, 2.6, 3) }); scene.environment = e.texture; trash.push(e, pm); }
 
   // ---------- pictures: only the closest ones are kept in memory ----------
-  const SIZE = small ? 640 : 1024, KEEP = small ? 36 : 110; let loading = 0;
+  const SIZE = small ? 640 : 1024, KEEP = small ? 36 : 110, ready = []; let loading = 0;
   function show(s, im) {
     const k = Math.min(1, (s.W > 1.2 ? SIZE : SIZE * .7) / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'), A = s.w / s.h, a = im.naturalWidth / im.naturalHeight, x = c.getContext('2d');
     if (s.cover) { const sw = a > A ? im.naturalHeight * A : im.naturalWidth, sh = a > A ? im.naturalHeight : im.naturalWidth / A; c.width = Math.round(sw * k); c.height = Math.round(sh * k); x.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height); s.q.scale.set(s.w, s.h, 1); }
     else { c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); x.drawImage(im, 0, 0, c.width, c.height); s.q.scale.set(a > A ? s.w : s.h * a, a > A ? s.w / a : s.h, 1); }
-    const t = Art.texture(c, Math.min(maxA, 8)); s.q.material.map = t; s.q.material.color.copy(col(246, 240, 234)); s.q.material.needsUpdate = true; s.state = 2; dirty = 3;
+    const t = Art.texture(c, Math.min(maxA, 8)); s.q.material.map = t; s.q.material.color.copy(col(246, 240, 234)); s.q.material.needsUpdate = true; s.state = 2; dirty = 3; renderer.initTexture(t);
   }
   function stream() {
     for (const s of pics) s.d = s.c.distanceToSquared(cam.position);
     const near = [...pics].sort((a, b) => a.d - b.d);
     near.slice(KEEP).forEach(s => { if (s.state === 2) { s.q.material.map.dispose(); s.q.material.map = null; s.q.material.needsUpdate = true; s.state = 0; } });
-    for (const s of near.slice(0, KEEP)) { if (loading >= 4) break; if (s.state) continue; s.state = 1; loading++; const im = new Image(); if (/^https?:/.test(s.photo.url)) im.crossOrigin = 'anonymous'; im.onload = () => { loading--; if (!dead) show(s, im); }; im.onerror = () => { loading--; s.state = 3; }; im.src = s.photo.url; }
+    for (const s of near.slice(0, KEEP)) { if (loading >= 4) break; if (s.state) continue; s.state = 1; loading++; const im = new Image(); if (/^https?:/.test(s.photo.url)) im.crossOrigin = 'anonymous'; const ok = () => { loading--; if (!dead) ready.push([s, im]); }; im.onload = () => (im.decode ? im.decode().then(ok, ok) : ok()); im.onerror = () => { loading--; s.state = 3; }; im.src = s.photo.url; }
   }
 
   // ---------- walking ----------
-  const me = { x: 0, z: 6.3, y: P.EYE, yaw: 0, pitch: .03 }, v = { x: 0, z: 0, yaw: 0, pitch: 0 }, input = { x: 0, y: 0, turn: 0, run: false }; let trip = null, where = '', idle = true, clock = 0, tStream = 0, bob = 0;
+  const me = { x: 0, z: 6.3, y: P.EYE, yaw: 0, pitch: .03 }, v = { x: 0, z: 0, yaw: 0, pitch: 0 }, input = { x: 0, y: 0, turn: 0, run: false }, pend = { x: 0, y: 0 }, glide = { x: 0, y: 0 }; let trip = null, where = '', idle = true, clock = 0, tStream = 0, bob = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), eased = t => t * t * (3 - 2 * t);
   function travel(x, z, { yaw = null, pitch = 0, y = P.EYE, speed = 3.6, max = 5 } = {}) {
     const pts = P.route(me.x, me.z, x, z).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .05).map(p => new THREE.Vector3(p[0], 0, p[1]));
     const curve = pts.length > 1 ? new THREE.CatmullRomCurve3(pts, false, 'centripetal') : null, len = curve ? curve.getLength() : 0; if (curve) curve.arcLengthDivisions = 240, curve.updateArcLengths();
-    trip = { curve, len, t: 0, dur: Math.min(max, Math.max(.75, len / speed)), yaw0: me.yaw, pitch0: me.pitch, y0: me.y, yaw, pitch, y }; v.x = v.z = 0;
+    trip = { curve, len, t: 0, dur: Math.min(max, Math.max(.75, len / speed)), yaw0: me.yaw, pitch0: me.pitch, y0: me.y, yaw, pitch, y }; v.x = v.z = pend.x = pend.y = glide.x = glide.y = 0;
     return new Promise(r => { trip.end = r; });
   }
   function halt() { if (trip) { const e = trip.end; trip = null; e(false); } }
@@ -196,6 +196,11 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
     if (Math.hypot(v.x, v.z) > .01) { const [x, z] = P.slide(me.x, me.z, v.x * dt, v.z * dt), d = Math.hypot(x - me.x, z - me.z); bob += d; me.x = x; me.z = z; dirty = 2; }
     v.yaw += (input.turn * 1.7 - v.yaw) * a; if (Math.abs(v.yaw) > .002) { me.yaw += v.yaw * dt; dirty = 2; }
   }
+  // looking round: follows the finger softly, and glides on a little after a flick
+  function look(dt) {
+    const f = 1 - Math.exp(-dt * 28), g = Math.exp(-dt * 4.5), dx = pend.x * f + glide.x * dt, dy = pend.y * f + glide.y * dt; pend.x -= pend.x * f; pend.y -= pend.y * f; glide.x *= g; glide.y *= g;
+    if (Math.abs(dx) + Math.abs(dy) < 1e-5) return; me.yaw += dx; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch + dy)); dirty = 2;
+  }
   function report() {
     const i = P.inWing(me.x, me.z); let k = 'hall', o = { wing: -1, decade: null, year: null };
     if (i >= 0) { const [lx, ly] = P.toLocal(i, me.x, me.z), b = Math.max(0, Math.min(4, Math.floor((ly - P.Y0 - 1) / P.BAY))), f = wrap(me.yaw - P.angleOf(i)), side = Math.abs(f) > .35 && Math.abs(f) < 2.8 ? (f < 0 ? 1 : -1) : lx < 0 ? -1 : 1, y = decades[i] + b * 2 + (side > 0 ? 1 : 0); o = { wing: i, decade: decades[i], year: y >= first && y <= last ? y : null }; k = i + ':' + y; }
@@ -203,8 +208,8 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
   }
 
   // ---------- drawing ----------
-  let scale = 1, vw = 1, vh = 1, slow = 0, count = 0; const dpr = Math.min(devicePixelRatio || 1, 2);
-  function resize() { vw = canvas.clientWidth || innerWidth; vh = canvas.clientHeight || innerHeight; renderer.setPixelRatio(Math.max(.6, dpr * scale)); renderer.setSize(vw, vh, false); cam.aspect = vw / vh; cam.fov = vw < vh ? Math.min(78, 2 * Math.atan(Math.tan(FOV * Math.PI / 360) * Math.min(1.35, 1.05 / Math.sqrt(cam.aspect))) * 180 / Math.PI) : FOV; cam.updateProjectionMatrix(); dirty = 3; }
+  let scale = 1, vw = 1, vh = 1; const dpr = Math.min(devicePixelRatio || 1, 2);
+  function resize() { vw = canvas.clientWidth || innerWidth; vh = canvas.clientHeight || innerHeight; renderer.setPixelRatio(Math.max(.6, dpr * scale)); renderer.setSize(vw, vh, false); cam.aspect = vw / vh; cam.fov = vw < vh ? Math.min(78, 2 * Math.atan(Math.tan(FOV * Math.PI / 360) * Math.min(1.35, 1.05 / Math.sqrt(cam.aspect))) * 180 / Math.PI) : FOV; cam.updateProjectionMatrix(); draw(); dirty = 2; }      // drawn at once: a resized canvas is blank
   function draw() {
     const sway = idle ? 0 : Math.sin(bob * 4.2) * .012; cam.position.set(me.x, me.y + sway, me.z); cam.rotation.set(me.pitch, me.yaw, 0); cam.updateMatrixWorld();
     renderer.info.reset();
@@ -214,16 +219,23 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
     }
     renderer.render(scene, cam);
   }
-  let lastT = 0;
+  // keep it smooth: fewer pixels when frames take too long. If that does not help (a phone saving battery runs at 30), the sharp picture comes back.
+  let lastT = 0, sum = 0, count = 0, tries = 0, base = 0, settled = false;
+  function pace() {
+    const now = performance.now(), ms = now - lastT; if (settled || !lastT || ms > 150) { lastT = now; return; } lastT = now; sum += ms; if (++count < 40) return; const avg = sum / count; sum = count = 0;
+    if (avg < 21) return; if (!tries) base = avg;
+    if (tries === 2 && avg > base * .9) { scale = 1; mU.uMk.value = 0; settled = true; } else if (tries < 3) { tries++; scale *= .82; } else { mU.uMk.value = 0; settled = true; }
+    resize(); lastT = 0;
+  }
   function frame(dt) {
     if (dead) return; dt = Math.min(dt, .05); clock += dt;
     if (idle && !trip) { me.yaw -= dt * .05; me.x = -Math.sin(me.yaw) * -3.6; me.z = Math.cos(me.yaw) * 3.6; me.pitch = .07; dirty = 1; }      // slow look round behind the title
-    else step(dt);
+    else { step(dt); if (!trip) look(dt); }
+    if (ready.length) show(...ready.shift());
     if (Math.abs(swing) + Math.abs(swingV) > .0005) { swingV += (-swing * 19 - swingV * .55) * dt; swing += swingV * dt; bell.rotation.x = swing; dirty = 2; }
     tStream -= dt; if (tStream < 0) { tStream = .25; stream(); }
     report(); if (dirty <= 0) { lastT = 0; return; } dirty--; draw();
-    // keep it smooth: fewer pixels, then no floor mirror, when frames take too long
-    const now = performance.now(); if (lastT) { const ms = now - lastT; slow += ms > 24 ? 1 : ms < 13 ? -.25 : 0; slow = Math.max(-20, slow); if (++count > 20 && slow > 22) { if (scale > .55) { scale = Math.max(.55, scale * .8); resize(); } else mU.uMk.value = 0; slow = 0; count = 0; } } lastT = now;
+    pace();
   }
 
   // ---------- pointing ----------
@@ -237,8 +249,8 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
     const s = spots[id]; if (!s) return Promise.resolve(false); const t = Math.tan(cam.fov * Math.PI / 360), D = Math.min(2.75, Math.max(.95, (s.H / 2 * 1.35) / t, (s.W / 2 * 1.18) / (t * cam.aspect)));
     const [x, z] = P.nearest(s.c.x + s.n.x * D, s.c.z + s.n.z * D); return travel(x, z, { yaw: Math.atan2(x - s.c.x, z - s.c.z), y: P.EYE + (s.c.y - P.EYE) * .7, pitch: Math.atan2((s.c.y - P.EYE) * .3, D), speed: 5.5, max: 4.5 });
   }
-  function goBatch(y) { const b = P.batchSpot(decades, y); if (!b || y < first) return Promise.resolve(false); const [x, z] = P.toWorld(b.wing, -b.side * .95, P.bayY(b.bay)), [ax, az] = P.toWorld(b.wing, b.side * P.WH, P.bayY(b.bay)), q = P.nearest(x, z); return travel(...q, { yaw: Math.atan2(q[0] - ax, q[1] - az), pitch: .06, speed: 6.5, max: 5 }); }
-  resize(); stream(); draw();
+  function goBatch(y) { const b = P.batchSpot(decades, y); if (!b || y < first) return Promise.resolve(false); const [x, z] = P.toWorld(b.wing, -b.side * (cam.aspect < 1 ? P.WH - .5 : .95), P.bayY(b.bay)), [ax, az] = P.toWorld(b.wing, b.side * P.WH, P.bayY(b.bay)), q = P.nearest(x, z); return travel(...q, { yaw: Math.atan2(q[0] - ax, q[1] - az), pitch: .06, speed: 6.5, max: 5 }); }
+  resize(); stream(); await renderer.compileAsync(scene, cam); trash.forEach(t => t.isTexture && !t.isRenderTargetTexture && t.image && renderer.initTexture(t)); draw();      // everything ready before the first step
   return {
     small, decades, resize, frame, pick, goPhoto, goBatch, halt, me, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, scale, mirror: mU.uMk.value, loaded: pics.filter(s => s.state === 2).length, pics: pics.length }),
     has: id => !!spots[id],
@@ -247,7 +259,8 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
     walkTo(x, z) { const q = P.nearest(x, z), far = Math.hypot(q[0] - me.x, q[1] - me.z); if (far > .2) return travel(...q, { yaw: far > 5 ? Math.atan2(me.x - q[0], me.z - q[1]) : me.yaw, pitch: me.pitch * .3, speed: 3.6, max: 6 }); return Promise.resolve(true); },
     set(o) { Object.assign(me, o); halt(); idle = false; dirty = 3; },
     move(x, y, run = false) { if ((x || y) && trip) halt(); input.x = x; input.y = y; input.run = run; }, turnRate(t) { if (t && trip) halt(); input.turn = t; },
-    turn(dx, dy) { if (trip) halt(); me.yaw += dx; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch + dy)); dirty = 2; },
+    turn(dx, dy) { if (trip) halt(); pend.x += dx; pend.y += dy; },
+    hold() { glide.x = glide.y = 0; }, fling(x, y) { const c = q => Math.max(-3.2, Math.min(3.2, q)); if (!trip) { glide.x = c(x); glide.y = c(y) * .6; } },
     ring() { swingV += 1.5; dirty = 2; }, wake() { dirty = 3; },
     dispose() { if (dead) return; dead = true; halt(); pics.forEach(s => { s.q.material.map && s.q.material.map.dispose(); s.q.material.dispose(); }); scene.traverse(o => { o.geometry && o.geometry.dispose(); [].concat(o.material || []).forEach(m => m.dispose()); }); trash.reverse().forEach(t => t.dispose && t.dispose()); }
   };

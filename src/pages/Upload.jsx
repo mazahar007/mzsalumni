@@ -72,7 +72,7 @@ export default function Upload() {
 
   return (
     <Page name="upload" title="ছবি পাঠান">
-      <PageHero crumb={<><TLink to="/gallery">গ্যালারি</TLink> / ছবি পাঠান</>} title="স্মৃতির ছবি পাঠান">আপনার ব্যাচের পুরনো ছবি দিন। কমিটি অনুমোদন দিলে ব্যাচ আর ক্যাটাগরি অনুযায়ী ছবিগুলো আপনা থেকে স্মৃতির সুড়ঙ্গে সেই ব্যাচের দেয়ালে যুক্ত হয়ে যাবে।</PageHero>
+      <PageHero crumb={<><TLink to="/gallery">গ্যালারি</TLink> / ছবি পাঠান</>} title="স্মৃতির ছবি পাঠান">আপনার ব্যাচের পুরনো ছবি দিন। কমিটি অনুমোদন দিলে ব্যাচ আর ক্যাটাগরি অনুযায়ী ছবিগুলো আপনা থেকে স্মৃতির হলঘরে সেই ব্যাচের দেয়ালে যুক্ত হয়ে যাবে।</PageHero>
       <main className="wrap sec" style={{ paddingTop: 0 }}>
         <div className="up">
           <Reveal as="form" className="form" onSubmit={submit} noValidate>
@@ -97,7 +97,7 @@ export default function Upload() {
           <aside>
             <Reveal className="eyebrow">নিয়ম</Reveal><Split className="title">যা মনে রাখবেন</Split>
             <ul className="rules">{['কার্যনির্বাহী কমিটি ছবি দেখে অনুমোদন দিলে তবেই গ্যালারিতে আপনার ব্যাচের দেয়ালে দেখা যাবে।', 'যে ক্যাটাগরি বেছে নেবেন, ছবির কার্ডে সেই নাম দেখাবে।', 'বড় ছবি আপনা থেকে ছোট করে পাঠানো হয়, তাই মোবাইল ডেটা কম লাগে।', 'অনুপযুক্ত বা অন্যের অনুমতি ছাড়া তোলা ছবি বাতিল হতে পারে।'].map(t => <Reveal as="li" key={t}>{t}</Reveal>)}</ul>
-            <Reveal as="p" style={{ marginTop: 22 }}><TLink className="btn ghost" to="/gallery">স্মৃতির সুড়ঙ্গে যান →</TLink></Reveal>
+            <Reveal as="p" style={{ marginTop: 22 }}><TLink className="btn ghost" to="/gallery">স্মৃতির হলঘরে যান →</TLink></Reveal>
           </aside>
         </div>
         <section style={{ marginTop: 70 }}>

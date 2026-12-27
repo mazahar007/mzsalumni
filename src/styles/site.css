@@ -256,7 +256,7 @@ a.tb-item:hover,.tb-link:hover{color:#fff;text-decoration:underline}
   .nav-acts{margin-right:2px;gap:8px} .nav-acts .tb-cta{padding:6px 10px;font-size:13px}
   .nav > .burger{width:34px}
 }
-@media (max-width:380px){ .nav-acts .tb-cta span{display:none} .nav > .brand{font-size:15px} .brand .seal{width:32px;height:32px} }
+@media (max-width:380px){ .nav > .brand{flex:1 1 0} .nav-acts .tb-cta span{display:none} .nav > .brand{font-size:15px} .brand .seal{width:32px;height:32px} }
 
 /* header lines up with the page content: brand on the content's left edge, menu and the
    login / become-a-member buttons both end on the content's right edge */
@@ -267,3 +267,9 @@ a.tb-item:hover,.tb-link:hover{color:#fff;text-decoration:underline}
 
 /* dashboard: the top bar keeps only the brand; the site menu lives in the left column */
 .nav.compact .menu,.nav.compact .burger,.nav.compact .tb-r{display:none}
+
+/* phones held sideways: a slimmer header leaves room for the page */
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+  .nav{padding-bottom:6px}.topbar{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:2px;margin-bottom:5px}
+  .nav > .brand .seal{width:32px;height:32px;font-size:9px}.nav > .brand{font-size:16px}
+}

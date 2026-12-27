@@ -72,7 +72,7 @@ export default function Gallery() {
     if (!photos) return; if (!webgl()) { setState('none'); return; }
     let dead = false, raf = 0, h = null, seen = true, last = 0;
     const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); io.observe(stage.current);
-    const size = () => h && h.resize(), awake = () => { last = 0; h && h.wake(); };
+    const ro = new ResizeObserver(() => h && h.resize()), awake = () => { last = 0; h && h.wake(); };
     const lost = e => { e.preventDefault(); if (!dead) { setInside(false); setState('none'); } };
     const canvas = cv.current; canvas.addEventListener('webglcontextlost', lost);
     import('../lib/hall3d/hall.js').then(m => dead ? null : m.createHall(canvas, { photos, campus: CAMPUS, first: FIRST_YEAR, last: THIS_YEAR, onProgress: v => !dead && setProg(v), onWhere: w => !dead && setWhere(w) })).then(q => {
@@ -81,16 +81,16 @@ export default function Gallery() {
       const loop = t => { raf = requestAnimationFrame(loop); if (!seen || document.hidden || live.current.view && !live.current.moving) { last = t; return; } if (calm && !live.current.inside && !first) { last = t; return; } first = false; q.frame(last ? (t - last) / 1000 : .016); last = t; };
       raf = requestAnimationFrame(loop);
     }).catch(() => { if (!dead) setState('none'); });
-    addEventListener('resize', size); document.addEventListener('visibilitychange', awake);
-    return () => { dead = true; cancelAnimationFrame(raf); io.disconnect(); removeEventListener('resize', size); document.removeEventListener('visibilitychange', awake); canvas.removeEventListener('webglcontextlost', lost); hall.current = null; h && h.dispose(); };
+    ro.observe(canvas); document.addEventListener('visibilitychange', awake);
+    return () => { dead = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', awake); canvas.removeEventListener('webglcontextlost', lost); hall.current = null; h && h.dispose(); };
   }, [photos]);
 
   /* ---- going in and out ---- */
   const travel = useCallback(p => { busy.current = true; setTip(null); return p.then(ok => { busy.current = false; return ok; }); }, []);
-  const enter = () => { const h = hall.current; if (!h) return; setInside(true); setHelp(true); h.enter(); requestAnimationFrame(() => h.resize()); if (want) setTimeout(() => hall.current && travel(hall.current.goBatch(want)), 900); };
-  const leave = useCallback(() => { setInside(false); setMenu(false); setHelp(false); setTip(null); setView(null); const h = hall.current; if (h) { h.leave(); requestAnimationFrame(() => h.resize()); } }, []);
+  const enter = () => { const h = hall.current; if (!h) return; setInside(true); setHelp(true); h.enter(); if (want) setTimeout(() => hall.current && travel(hall.current.goBatch(want)), 900); };
+  const leave = useCallback(() => { setInside(false); setMenu(false); setHelp(false); setTip(null); setView(null); const h = hall.current; if (h) h.leave(); }, []);
   useEffect(() => {
-    if (!inside) return; const y = scrollY; document.documentElement.classList.add('in-hall'); hall.current && hall.current.resize();
+    if (!inside) return; const y = scrollY; document.documentElement.classList.add('in-hall');
     const t = setTimeout(() => setHelp(false), 9000);
     return () => { document.documentElement.classList.remove('in-hall'); clearTimeout(t); scrollTo({ top: y, behavior: 'instant' }); };
   }, [inside]);
@@ -106,17 +106,17 @@ export default function Gallery() {
   useEffect(() => {
     if (!inside) return; const c = cv.current, keys = new Set(), offs = [], on = (t, e, f, o) => { t.addEventListener(e, f, o); offs.push(() => t.removeEventListener(e, f, o)); };
     let drag = null, lastTip = 0; const h = () => hall.current;
-    on(c, 'pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false }; c.setPointerCapture(e.pointerId); setMenu(false); });
+    on(c, 'pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false, vx: 0, vy: 0, lt: e.timeStamp }; h() && h().hold(); c.setPointerCapture(e.pointerId); setMenu(false); });
     on(c, 'pointermove', e => {
       if (drag && drag.id === e.pointerId) {
         if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 7) return; if (!drag.moved) { drag.moved = true; setTip(null); setHelp(false); }
-        const k = e.pointerType === 'mouse' ? .0032 : .0052; h() && h().turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; return;
+        const k = e.pointerType === 'mouse' ? .0032 : .0052; const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k, dt = Math.max(4, e.timeStamp - drag.lt) / 1000; h() && h().turn(dx, dy); drag.vx += (dx / dt - drag.vx) * .4; drag.vy += (dy / dt - drag.vy) * .4; drag.lt = e.timeStamp; drag.x = e.clientX; drag.y = e.clientY; return;
       }
       if (e.pointerType !== 'mouse' || busy.current || e.timeStamp - lastTip < 70 || !h()) return; lastTip = e.timeStamp;
       const k = h().pick(e.clientX, e.clientY); c.style.cursor = k && k.type !== 'floor' ? 'pointer' : 'grab';
       setTip(k && k.type === 'photo' ? { x: e.clientX, y: e.clientY, a: titleOf(k.photo), b: k.photo.campus ? '' : 'ব্যাচ ' + bn(k.photo.batch) } : k && k.type === 'bell' ? { x: e.clientX, y: e.clientY, a: 'স্কুলের ঘণ্টা', b: 'বাজাতে ক্লিক করুন' } : null);
     });
-    const up = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (e.type === 'pointercancel' || d.moved || e.timeStamp - d.t > 700 || !h()) return; setHelp(false); act(h().pick(e.clientX, e.clientY, true)); };
+    const up = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (d.moved && e.type === 'pointerup' && e.pointerType !== 'mouse' && e.timeStamp - d.lt < 90 && h()) h().fling(d.vx, d.vy); if (e.type === 'pointercancel' || d.moved || e.timeStamp - d.t > 700 || !h()) return; setHelp(false); act(h().pick(e.clientX, e.clientY, true)); };
     on(c, 'pointerup', up); on(c, 'pointercancel', up); on(c, 'pointerleave', () => setTip(null));
     on(c, 'wheel', e => { e.preventDefault(); if (!h() || busy.current) return; h().move(0, e.deltaY < 0 ? .8 : -.8); clearTimeout(c._w); c._w = setTimeout(() => !keys.size && h() && h().move(0, 0), 160); }, { passive: false });
     const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] }, TURN = { ArrowLeft: 1, ArrowRight: -1, KeyQ: 1, KeyE: -1 };
@@ -140,11 +140,11 @@ export default function Gallery() {
   const count = photos ? photos.length : 0, decades = useMemo(() => { const o = []; for (let d = Math.floor(THIS_YEAR / 10) * 10; d >= Math.floor(FIRST_YEAR / 10) * 10 && o.length < 8; d -= 10) o.push([d, groups.filter(([y]) => y >= d && y < d + 10).reduce((n, [, l]) => n + l.length, 0)]); return o; }, [groups]);
 
   return (
-    <Page name="gallery" title="স্মৃতির সুড়ঙ্গ" dark noTuck>
+    <Page name="gallery" title="স্মৃতির হলঘর" dark noTuck>
       <div className={'hall' + (inside ? ' inside' : '') + (state === 'ready' ? ' ready' : '') + (state === 'none' ? ' none' : '')} ref={stage}>
-        <canvas ref={cv} aria-label="স্মৃতির সুড়ঙ্গের থ্রিডি হলঘর" />
+        <canvas ref={cv} aria-label="স্মৃতির হলঘর, থ্রিডি" />
         {!inside && <div className="hall-in">
-          <Split as="h1">স্মৃতির সুড়ঙ্গ</Split>
+          <Split as="h1">স্মৃতির হলঘর</Split>
           <p>{state === 'none' ? 'ব্যাচ ধরে সাজানো আমাদের সবার ছবি।' : 'আট দশকের আটটি কক্ষ। হেঁটে হেঁটে দেখুন আপনার ব্যাচের ছবি।'}</p>
           <div className="hall-go">
             {state !== 'none' && <button className="btn" disabled={state !== 'ready'} onClick={enter}>{state === 'ready' ? (want ? `ব্যাচ ${bn(want)}-এর দেয়ালে যান →` : 'ভেতরে ঢুকুন →') : `সাজানো হচ্ছে… ${bn(Math.round(prog * 100))}%`}</button>}
@@ -155,7 +155,7 @@ export default function Gallery() {
           <button className="hud-out" onClick={leave}>← বের হন</button>
           <div className="hud-where" aria-live="polite">{where.wing < 0 ? <b>মূল হলঘর</b> : <><b>{bn(where.decade)}-এর দশক</b>{where.year && <span>ব্যাচ {bn(where.year)}</span>}</>}</div>
           <div className={'hud-dec' + (menu ? ' open' : '')}>
-            <button className="hud-btn" aria-expanded={menu} onClick={() => setMenu(!menu)}>দশক বাছুন</button>
+            <button className="hud-btn" aria-expanded={menu} onClick={() => { setMenu(!menu); setHelp(false); }}>দশক বাছুন</button>
             <ul>{[<li key="h"><button className={where.wing < 0 ? 'on' : ''} onClick={() => jump(hall.current.goHome())}>মূল হলঘর</button></li>, ...decades.map(([d, n], i) => <li key={d}><button className={where.wing === i ? 'on' : ''} onClick={() => jump(hall.current.goWing(i))}>{bn(d)}-এর দশক{n > 0 && <i>{bn(n)}</i>}</button></li>)]}</ul>
           </div>
           {where.year && !groups.some(([y]) => y === where.year) && <TLink className="hud-send btn" to={`/upload?batch=${where.year}`}>ব্যাচ {bn(where.year)}-এর ছবি পাঠান</TLink>}
