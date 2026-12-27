@@ -1,294 +1,181 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './Gallery.css';
 import Page from '../components/Page.jsx';
 import { Reveal, Split, Magnet } from '../components/Fx.jsx';
-import { TLink, useGo } from '../components/Transition.jsx';
+import { TLink } from '../components/Transition.jsx';
 import { approvedPhotos } from '../lib/api.js';
-import { PHOTO_CATS, THIS_YEAR, FIRST_YEAR } from '../data/constants.js';
-import { bn, clamp, reduced as isReduced } from '../lib/util.js';
+import { THIS_YEAR, FIRST_YEAR } from '../data/constants.js';
+import { bn, reduced as isReduced, finePointer } from '../lib/util.js';
+
+// views of the school that hang in the hall next to the newest pictures
+const CAMPUS = [1, 5, 3, 4, 2].map(n => ({ id: 'campus-' + n, url: `/art/campus-${n}.webp`, campus: true, caption: 'আমাদের ক্যাম্পাস', category: 'ময়মনসিংহ জিলা স্কুল' }));
+const webgl = () => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return false; const l = g.getExtension('WEBGL_lose_context'); l && l.loseContext(); return true; } catch { return false; } };
+
+/* the brass bell: a few inharmonic partials that die away, made on the spot */
+let actx = null;
+function ringBell() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); const t = actx.currentTime + .01, out = actx.createGain(); out.gain.value = .22; out.connect(actx.destination);
+    [[523, 1, 3.6], [1.5, .5, 2.8], [2.32, .55, 2.2], [2.94, .35, 1.7], [4.18, .28, 1.0], [5.43, .2, .6], [7.9, .14, .25]].forEach(([f, a, d], i) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = i ? 523 * f : f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .004); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05); });
+  } catch { /* no sound available */ }
+}
+
+const by = p => (p.name ? `ছবি দিয়েছেন ${p.name}` : '');
+const titleOf = p => p.caption || p.category || 'স্মৃতি';
+
+/** one picture, large, with its story; steps through the pictures of the same batch */
+function Viewer({ list, at, onAt, onClose, back }) {
+  const p = list[at], box = useRef(), touch = useRef(null);
+  const go = useCallback(d => onAt((at + d + list.length) % list.length), [at, list.length, onAt]);
+  useEffect(() => {
+    const prev = document.activeElement; box.current.querySelector('.gv-x').focus({ preventScroll: true });
+    return () => prev && prev.focus && prev.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    const k = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); } else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'Tab') { const f = [...box.current.querySelectorAll('button,a')], i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+    };
+    addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true);
+  }, [go, onClose]);
+  return (
+    <div className="gv" ref={box} role="dialog" aria-modal="true" aria-label={titleOf(p)}
+      onPointerDown={e => { touch.current = e.clientX; }} onPointerUp={e => { const d = e.clientX - (touch.current ?? e.clientX); touch.current = null; if (e.pointerType !== 'mouse' && Math.abs(d) > 45 && list.length > 1) go(d < 0 ? 1 : -1); }}>
+      <button className="gv-x" onClick={onClose}>← {back}</button>
+      <div className="gv-pic" onClick={e => { if (e.target === e.currentTarget) onClose(); }}><img key={p.id} src={p.url} alt={titleOf(p)} draggable="false" /></div>
+      <div className="gv-txt">
+        {!p.campus && <p className="gv-batch">এসএসসি ব্যাচ {bn(p.batch)}{p.caption && p.category ? ' · ' + p.category : ''}</p>}
+        <h3>{titleOf(p)}</h3>
+        <p className="gv-by">{p.campus ? p.category : by(p)}</p>
+        {!p.campus && <div className="gv-links"><TLink to={`/directory#b${p.batch}`}>এই ব্যাচের সদস্যরা →</TLink><TLink to={`/upload?batch=${p.batch}`}>ছবি পাঠান ↗</TLink></div>}
+        {list.length > 1 && <div className="gv-nav"><button onClick={() => go(-1)} aria-label="আগের ছবি">←</button><span>{bn(at + 1)} / {bn(list.length)}</span><button onClick={() => go(1)} aria-label="পরের ছবি">→</button></div>}
+      </div>
+    </div>
+  );
+}
 
 export default function Gallery() {
-  const go = useGo();
-  const nav = e => { e.preventDefault(); go(e.currentTarget.getAttribute('href')); };
-  // The memory tunnel is thousands of 3D-transformed nodes driven by scroll; it is built once into the
-  // JSX scaffold below by this effect (direct DOM work is much faster than re-rendering it).
+  const [photos, setPhotos] = useState(null), [failed, setFailed] = useState(false);
+  const [state, setState] = useState('load'), [prog, setProg] = useState(0);         // load → ready (or none: no 3D here)
+  const [inside, setInside] = useState(false), [where, setWhere] = useState({ wing: -1 }), [menu, setMenu] = useState(false), [help, setHelp] = useState(false), [tip, setTip] = useState(null), [view, setView] = useState(null);
+  const cv = useRef(), stage = useRef(), hall = useRef(null), stick = useRef(), busy = useRef(false), live = useRef({});
+  const touchy = useMemo(() => !finePointer(), []);
+  const want = useMemo(() => { const y = +new URLSearchParams(location.search).get('batch'); return y >= FIRST_YEAR && y <= THIS_YEAR ? y : 0; }, []);
+  live.current = { inside, view, menu };
+
+  useEffect(() => { let on = true; approvedPhotos().then(l => on && setPhotos(l.filter(p => p && p.url && p.batch)), () => { if (on) { setPhotos([]); setFailed(true); } }); return () => { on = false; }; }, []);
+  const groups = useMemo(() => { const g = {}; (photos || []).forEach(p => (g[+p.batch] ||= []).push(p)); return Object.entries(g).map(([y, l]) => [+y, l]).sort((a, b) => b[0] - a[0]); }, [photos]);
+  const listOf = useCallback(p => (p.campus ? CAMPUS : (photos || []).filter(q => +q.batch === +p.batch)), [photos]);
+
+  /* ---- the 3D hall ---- */
   useEffect(() => {
-    const reduced = isReduced();
-  let dead = false; const offs = [];
-  const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); offs.push(() => t.removeEventListener(ev, fn, o)); };
-  const $ = id => document.getElementById(id);
+    if (!photos) return; if (!webgl()) { setState('none'); return; }
+    let dead = false, raf = 0, h = null, seen = true, last = 0;
+    const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); io.observe(stage.current);
+    const size = () => h && h.resize(), awake = () => { last = 0; h && h.wake(); };
+    const lost = e => { e.preventDefault(); if (!dead) { setInside(false); setState('none'); } };
+    const canvas = cv.current; canvas.addEventListener('webglcontextlost', lost);
+    import('../lib/hall3d/hall.js').then(m => dead ? null : m.createHall(canvas, { photos, campus: CAMPUS, first: FIRST_YEAR, last: THIS_YEAR, onProgress: v => !dead && setProg(v), onWhere: w => !dead && setWhere(w) })).then(q => {
+      if (!q) return; if (dead) { q.dispose(); return; } h = hall.current = q; if (import.meta.env.MODE === 'test') window.__hall = q; setState('ready');
+      const calm = isReduced(); let first = true;
+      const loop = t => { raf = requestAnimationFrame(loop); if (!seen || document.hidden || live.current.view && !live.current.moving) { last = t; return; } if (calm && !live.current.inside && !first) { last = t; return; } first = false; q.frame(last ? (t - last) / 1000 : .016); last = t; };
+      raf = requestAnimationFrame(loop);
+    }).catch(() => { if (!dead) setState('none'); });
+    addEventListener('resize', size); document.addEventListener('visibilitychange', awake);
+    return () => { dead = true; cancelAnimationFrame(raf); io.disconnect(); removeEventListener('resize', size); document.removeEventListener('visibilitychange', awake); canvas.removeEventListener('webglcontextlost', lost); hall.current = null; h && h.dispose(); };
+  }, [photos]);
 
-/* ---------- MEMORY TUNNEL (CSS 3D) ---------- */
-  const world = $('world'), ttrack = $('gallery'), hudYear = $('hudYear'), tprog = $('tprog');
-  const tags = PHOTO_CATS;
-  // photos people uploaded (upload.html), grouped by batch; they replace the painted placeholders on that batch's wall
-  let UP = {};
-  const escH = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const notes = ['টিফিনের ঘণ্টা আর মাঠের ধুলো — সব মনে আছে।', 'প্রথম দিনের সেই গেট, আজও একই রকম।', 'বন্ধুরা, আবার দেখা হবে পুনর্মিলনীতে!', 'স্যারের বকুনিটাই ছিল সবচেয়ে বড় আশীর্বাদ।'];
-  const RINGS = Math.ceil((THIS_YEAR - FIRST_YEAR + 1) / 2);   // two batches per ring
-  const PER = 9, A0 = -22, A1 = 202;
-  let R, GAP, CW, CH, cards = [], rings = [];
+  /* ---- going in and out ---- */
+  const travel = useCallback(p => { busy.current = true; setTip(null); return p.then(ok => { busy.current = false; return ok; }); }, []);
+  const enter = () => { const h = hall.current; if (!h) return; setInside(true); setHelp(true); h.enter(); requestAnimationFrame(() => h.resize()); if (want) setTimeout(() => hall.current && travel(hall.current.goBatch(want)), 900); };
+  const leave = useCallback(() => { setInside(false); setMenu(false); setHelp(false); setTip(null); setView(null); const h = hall.current; if (h) { h.leave(); requestAnimationFrame(() => h.resize()); } }, []);
+  useEffect(() => {
+    if (!inside) return; const y = scrollY; document.documentElement.classList.add('in-hall'); hall.current && hall.current.resize();
+    const t = setTimeout(() => setHelp(false), 9000);
+    return () => { document.documentElement.classList.remove('in-hall'); clearTimeout(t); scrollTo({ top: y, behavior: 'instant' }); };
+  }, [inside]);
 
-  function cardHTML(year, k, i){
-    const old = clamp((THIS_YEAR - year) / 60);                 // older batches look like old prints
-    const filt = `sepia(${(old * .9).toFixed(2)}) saturate(${(1 - old * .6).toFixed(2)}) contrast(${(1 + old * .1).toFixed(2)}) brightness(${(1 - old * .12).toFixed(2)})`;
-    const type = (k === 4) ? 'year' : ((k + i) % 7 === 2 ? 'note' : 'photo');
-    let tag = tags[(k * 3 + i) % tags.length], up = null;
-    if (type === 'photo' && UP[year] && UP[year].length){
-      const list = UP[year];
-      up = list.find(p => p.category === tag && !p._used) || list.find(p => !p._used) || list[(k + i) % list.length];
-      up._used = true; tag = up.category;
-    }
-    const pos = `${(k * 37 + i * 53) % 100}% ${(k * 23 + i * 41) % 100}%`;
-    const zoom = 160 + ((k * 13 + i * 7) % 5) * 40;
-    let inner;
-    if (type === 'year') inner = `<div class="cap">এসএসসি ব্যাচ</div><div class="big">${bn(year)}</div>`;
-    else if (type === 'note') inner = `<div class="q">${notes[(i + k) % notes.length]}<i>— ব্যাচ ${bn(year)}</i></div>`;
-    else if (up) inner = `<div class="ph" style="background-image:url('${encodeURI(up.url)}');background-position:center;background-size:cover"></div><div class="shade"></div><div class="lbl"><small>${escH(tag)}</small><b>ব্যাচ ${bn(year)}</b></div>`;
-    else inner = `<div class="ph" style="background-position:${pos};background-size:${zoom}%;filter:${filt}"></div><div class="shade"></div><div class="lbl"><small>${tag}</small><b>ব্যাচ ${bn(year)}</b></div>`;
-    return { type, tag, pos, zoom, filt, html: inner, up };
-  }
+  const openPhoto = useCallback(p => { const h = hall.current, l = listOf(p), n = Math.max(0, l.findIndex(q => q.id === p.id)); if (!h || !h.has(p.id)) { setView({ list: l, at: n, wall: true }); return; } travel(h.goPhoto(p.id)).then(ok => { if (ok && live.current.inside) setTimeout(() => live.current.inside && setView({ list: l, at: n, wall: true }), 220); }); }, [listOf, travel]);
+  const act = useCallback(k => {
+    const h = hall.current; if (!k || !h) return;
+    if (k.type === 'photo') openPhoto(k.photo); else if (k.type === 'bell') { h.ring(); ringBell(); } else if (k.type === 'sign') travel(h.goWing(k.wing)); else if (k.type === 'floor') travel(h.walkTo(k.x, k.z));
+    else if (k.type === 'empty') travel(h.goBatch(k.year));
+  }, [openPhoto, travel]);
 
-  function build(){
-    Object.values(UP).forEach(l => l.forEach(p => { p._used = false; }));
-    world.innerHTML = ''; cards = []; rings = [];
-    const vw = innerWidth;
-    R = Math.round(clamp(vw * .5, 260, 620));
-    GAP = Math.round(R * .78);
-    CW = Math.round(GAP * .9);
-    const step = (A1 - A0) / (PER - 1);
-    CH = Math.round(R * (step * Math.PI / 180) * .9);
-    $('tview').style.perspective = (vw < 700 ? 520 : 720) + 'px';
-
-    const floor = document.createElement('div');
-    floor.className = 'floor';
-    const fw = R * 2.4, fd = RINGS * GAP + 2000;
-    Object.assign(floor.style, { width: fw + 'px', height: fd + 'px',
-      transform: `translate3d(${-fw / 2}px, ${Math.round(R * Math.sin(-A0 * Math.PI / 180) + CH * .55)}px, 600px) rotateX(-90deg)` });
-    world.append(floor);
-
-    for (let i = 0; i < RINGS; i++){
-      const ring = document.createElement('div');
-      ring.className = 'ring';
-      ring.style.transform = `translateZ(${-i * GAP}px)`;
-      for (let k = 0; k < PER; k++){
-        const year = THIS_YEAR - i * 2 - (k % 2);
-        if (year < FIRST_YEAR) continue;
-        const a = A0 + k * step;
-        const c = document.createElement('div');
-        const info = cardHTML(year, k, i);
-        c.className = 'tcard type-' + info.type;
-        c.innerHTML = info.html;
-        const place = a <= 90
-          ? `rotateZ(${a}deg) translateX(${-R}px) rotateY(90deg)`
-          : `rotateZ(${a - 180}deg) translateX(${R}px) rotateY(-90deg)`;
-        Object.assign(c.style, { width: CW + 'px', height: CH + 'px', marginLeft: -CW / 2 + 'px', marginTop: -CH / 2 + 'px', transform: place });
-        c.addEventListener('click', () => openViewer(i, k, c));
-        ring.append(c);
+  /* ---- mouse, touch and keys ---- */
+  useEffect(() => {
+    if (!inside) return; const c = cv.current, keys = new Set(), offs = [], on = (t, e, f, o) => { t.addEventListener(e, f, o); offs.push(() => t.removeEventListener(e, f, o)); };
+    let drag = null, lastTip = 0; const h = () => hall.current;
+    on(c, 'pointerdown', e => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false }; c.setPointerCapture(e.pointerId); setMenu(false); });
+    on(c, 'pointermove', e => {
+      if (drag && drag.id === e.pointerId) {
+        if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 7) return; if (!drag.moved) { drag.moved = true; setTip(null); setHelp(false); }
+        const k = e.pointerType === 'mouse' ? .0032 : .0052; h() && h().turn((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; return;
       }
-      world.append(ring); rings.push(ring);
-    }
-  }
-  build();
-  // add uploaded photos, then rebuild the walls
-  approvedPhotos().catch(() => []).then(list => {
-    if (dead) return;
-    UP = {}; list.forEach(p => { if (p && p.url && p.batch) (UP[+p.batch] = UP[+p.batch] || []).push(p); });
-    if (list.length) build();
-    const want = +new URLSearchParams(location.search).get('batch');
-    if (want >= FIRST_YEAR && want <= THIS_YEAR) setTimeout(() => {
-      const ringIdx = clamp(Math.floor((THIS_YEAR - want) / 2), 0, RINGS - 1), total = ttrack.offsetHeight - innerHeight;
-      scrollTo({ top: ttrack.getBoundingClientRect().top + scrollY + total * (ringIdx / (RINGS - 1)), behavior: 'smooth' });
-    }, 600);
-  });
-  let rT; on(window, 'resize', () => { clearTimeout(rT); rT = setTimeout(build, 200); });
+      if (e.pointerType !== 'mouse' || busy.current || e.timeStamp - lastTip < 70 || !h()) return; lastTip = e.timeStamp;
+      const k = h().pick(e.clientX, e.clientY); c.style.cursor = k && k.type !== 'floor' ? 'pointer' : 'grab';
+      setTip(k && k.type === 'photo' ? { x: e.clientX, y: e.clientY, a: titleOf(k.photo), b: k.photo.campus ? '' : 'ব্যাচ ' + bn(k.photo.batch) } : k && k.type === 'bell' ? { x: e.clientX, y: e.clientY, a: 'স্কুলের ঘণ্টা', b: 'বাজাতে ক্লিক করুন' } : null);
+    });
+    const up = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (e.type === 'pointercancel' || d.moved || e.timeStamp - d.t > 700 || !h()) return; setHelp(false); act(h().pick(e.clientX, e.clientY, true)); };
+    on(c, 'pointerup', up); on(c, 'pointercancel', up); on(c, 'pointerleave', () => setTip(null));
+    on(c, 'wheel', e => { e.preventDefault(); if (!h() || busy.current) return; h().move(0, e.deltaY < 0 ? .8 : -.8); clearTimeout(c._w); c._w = setTimeout(() => !keys.size && h() && h().move(0, 0), 160); }, { passive: false });
+    const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] }, TURN = { ArrowLeft: 1, ArrowRight: -1, KeyQ: 1, KeyE: -1 };
+    const apply = () => { let x = 0, y = 0, t = 0; keys.forEach(k => { if (MOVE[k]) { x += MOVE[k][0]; y += MOVE[k][1]; } if (TURN[k]) t += TURN[k]; }); const l = Math.hypot(x, y) || 1; h() && (h().move(x / l, y / l, keys.has('ShiftLeft') || keys.has('ShiftRight')), h().turnRate(t)); };
+    on(window, 'keydown', e => {
+      if (live.current.view || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (live.current.menu) setMenu(false); else leave(); return; }
+      if (MOVE[e.code] || TURN[e.code] || /^Shift/.test(e.code)) { if (/^Arrow/.test(e.code)) e.preventDefault(); keys.add(e.code); setHelp(false); setTip(null); apply(); }
+    });
+    on(window, 'keyup', e => { if (keys.delete(e.code)) apply(); }); on(window, 'blur', () => { keys.clear(); apply(); });
+    return () => { offs.forEach(f => f()); clearTimeout(c._w); c.style.cursor = ''; if (h()) { h().move(0, 0); h().turnRate(0); } };
+  }, [inside, act, leave]);
 
-  // decade jump list
-  const decades = $('decades');
-  for (let d = 2020; d >= 1950; d -= 10){
-    const li = document.createElement('li'); li.textContent = bn(d) + '-এর দশক'; li.dataset.d = d;
-    li.onclick = () => {
-      const ringIdx = clamp((THIS_YEAR - Math.min(THIS_YEAR, d + 9)) / 2, 0, RINGS - 1);
-      const total = ttrack.offsetHeight - innerHeight;
-      scrollTo({ top: ttrack.getBoundingClientRect().top + scrollY + total * (ringIdx / (RINGS - 1)), behavior: 'smooth' });
-    };
-    decades.append(li);
-  }
-
-  let tCur = 0, mx = 0, my = 0, mxs = 0, mys = 0, lastYear = 0;
-  on(window, 'pointermove', e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
-
-  (function tunnelLoop(){
-    if (dead) return;
-    const r = ttrack.getBoundingClientRect();
-    if (r.bottom > -100 && r.top < innerHeight + 100){
-      const total = ttrack.offsetHeight - innerHeight;
-      const target = clamp(-r.top / total);
-      tCur += (target - tCur) * (reduced ? 1 : .08);
-      mxs += (mx - mxs) * .06; mys += (my - mys) * .06;
-      const depth = (RINGS - 1) * GAP;
-      const camZ = -300 + tCur * depth;                 // how far we have walked in
-      const sway = Math.sin(tCur * 60) * 6;             // tiny walking sway
-      world.style.transform = `rotateX(${(-mys * 6).toFixed(2)}deg) rotateY(${(mxs * 10).toFixed(2)}deg) translate3d(0, ${sway.toFixed(1)}px, ${camZ.toFixed(1)}px)`;
-      // fog + culling
-      for (let i = 0; i < rings.length; i++){
-        const d = i * GAP - camZ;                       // distance in front of the screen plane
-        const vis = d > -700 && d < GAP * 16;
-        rings[i].style.visibility = vis ? 'visible' : 'hidden';
-        if (vis) rings[i].style.opacity = (clamp((d + 700) / 500) * clamp(1 - (d - GAP * 6) / (GAP * 10))).toFixed(3);
-      }
-      const ringNow = clamp(Math.round((camZ + 400) / GAP), 0, RINGS - 1);
-      const year = Math.max(FIRST_YEAR, THIS_YEAR - ringNow * 2);
-      if (year !== lastYear){
-        lastYear = year; hudYear.textContent = bn(year);
-        const dec = Math.floor(year / 10) * 10;
-        decades.querySelectorAll('li').forEach(li => li.classList.toggle('on', +li.dataset.d === dec));
-      }
-      tprog.style.width = (tCur * 100).toFixed(2) + '%';
-      $('tintro').style.opacity = clamp(1 - tCur * 25).toFixed(3);
-      document.querySelector('.hud-title').style.opacity = clamp(tCur * 25 - .6).toFixed(3);
-    }
-    requestAnimationFrame(tunnelLoop);
-  })();
-
-  /* ===== card viewer ===== */
-  const viewer = $('viewer'), vStage = $('vStage'), vList = $('vList');
-  let items = [], cur = 0, vBusy = false;
-  const pad = n => bn(String(n).padStart(2, '0'));
-  const quotes = ['“লাল ইটের দালানে কাটানো সেরা দিনগুলো।”', '“ঘণ্টা বাজলেই মাঠে দৌড়।”', '“বন্ধুরা আজও একই রকম আছে।”', '“স্যারের সেই ক্লাস ভোলার নয়।”'];
-  function ringItems(i){
-    const list = [];
-    [THIS_YEAR - i * 2, THIS_YEAR - i * 2 - 1].forEach(y => (UP[y] || []).forEach(p => { p._used = false; }));   // same picks as the wall
-    for (let k = 0; k < PER; k++){
-      const year = THIS_YEAR - i * 2 - (k % 2);
-      if (year < FIRST_YEAR) continue;
-      const info = cardHTML(year, k, i);
-      list.push({ year, info, title: info.type === 'year' ? 'ব্যাচ ' + bn(year) : info.type === 'note' ? 'স্মৃতির কথা' : info.tag });
-    }
-    return list;
-  }
-  function cardEl(it){
-    const c = document.createElement('div'); c.className = 'vcard';
-    const f = it.info;
-    if (f.type === 'year') c.innerHTML = `<div class="ph year"><b>${bn(it.year)}</b></div>`;
-    else if (f.type === 'note') c.innerHTML = `<div class="ph note">${quotes[it.year % quotes.length]}</div>`;
-    else if (f.up) c.innerHTML = `<div class="ph" style="background-image:url('${encodeURI(f.up.url)}');background-position:center;background-size:cover"></div>`;
-    else c.innerHTML = `<div class="ph" style="background-image:url(/art/poster.jpg);background-position:${f.pos};background-size:${f.zoom}%;filter:${f.filt}"></div>`;
-    const fl = document.createElement('div'); fl.className = 'vfloat'; fl.append(c); return fl;
-  }
-  function setText(it, dir){
-    $('vIdx').textContent = pad(cur + 1) + ' / ' + pad(items.length);
-    $('vCat').textContent = 'এসএসসি ব্যাচ ' + bn(it.year);
-    $('vQuote').textContent = it.info.up ? (it.info.up.caption ? '“' + it.info.up.caption + '”' : '') + ' — ছবি দিয়েছেন ' + it.info.up.name : quotes[(it.year + cur) % quotes.length];
-    $('vUpload').setAttribute('href', '/upload?batch=' + it.year);
-    $('vMembers').setAttribute('href', '/directory#b' + it.year);
-    const t = $('vTitle');
-    const old = [...t.querySelectorAll('.w > span')];
-    const show = () => {
-      t.innerHTML = it.title.split(' ').map(w => `<span class="w"><span>${w}</span></span> `).join('');
-      t.querySelectorAll('.w > span').forEach((s, i) => s.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 700, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));
-    };
-    if (old.length && !reduced){
-      old.forEach((s, i) => s.animate([{ transform: 'none' }, { transform: 'translateY(-105%)' }], { duration: 320, delay: i * 40, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }));
-      setTimeout(show, 300);
-    } else show();
-    vList.querySelectorAll('li').forEach((li, i) => li.classList.toggle('on', i === cur));
-  }
-  function show(n, dir){
-    if (vBusy || n === cur && vStage.children.length) return;
-    vBusy = true;
-    const prev = vStage.firstElementChild;
-    cur = (n + items.length) % items.length;
-    const el = cardEl(items[cur]); vStage.append(el);
-    const card = el.firstElementChild;
-    if (prev && !reduced){
-      prev.firstElementChild.animate([{ transform: 'rotateY(16deg) rotateX(2deg)', opacity: 1 }, { transform: `translateX(${dir > 0 ? -45 : 45}%) rotateY(${dir > 0 ? 40 : -10}deg) scale(.9)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = () => prev.remove();
-      card.animate([{ transform: `translateX(${dir > 0 ? 55 : -55}%) rotateY(${dir > 0 ? -18 : 40}deg) scale(.88)`, opacity: 0 }, { transform: 'rotateY(16deg) rotateX(2deg)', opacity: 1 }], { duration: 900, delay: 160, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-    } else if (prev) prev.remove();
-    setText(items[cur], dir);
-    setTimeout(() => { vBusy = false; }, reduced ? 0 : 700);
-  }
-  function openViewer(ring, k, src){
-    items = ringItems(ring);
-    const idx = Math.max(0, items.findIndex(it => it.year === THIS_YEAR - ring * 2 - (k % 2) && it.info.type === cardHTML(it.year, k, ring).type && it.info.pos === cardHTML(it.year, k, ring).pos));
-    vList.innerHTML = items.map((it, i) => `<li><button data-i="${i}">${it.title} · ${bn(it.year)}</button></li>`).join('');
-    vStage.innerHTML = ''; cur = -1;
-    document.documentElement.style.overflow = 'hidden';
-    document.body.classList.add('viewing');
-    viewer.classList.add('open'); viewer.setAttribute('aria-hidden', 'false');
-    vBusy = false; cur = idx; vStage.innerHTML = '';
-    const el = cardEl(items[idx]); vStage.append(el); setText(items[idx], 1);
-    // the clicked card flies off the wall into place
-    if (src && !reduced){
-      const a = src.getBoundingClientRect(), b = vStage.getBoundingClientRect();
-      const dx = (a.left + a.width / 2) - (b.left + b.width / 2), dy = (a.top + a.height / 2) - (b.top + b.height / 2);
-      el.firstElementChild.animate([
-        { transform: `translate(${dx}px, ${dy}px) scale(${Math.max(.15, a.width / b.width)}) rotateY(-40deg)`, opacity: .6 },
-        { transform: 'rotateY(16deg) rotateX(2deg)', opacity: 1 }
-      ], { duration: 1100, easing: 'cubic-bezier(.16,1,.3,1)' });
-    }
-    $('vClose').focus({ preventScroll: true });
-  }
-  function closeViewer(){
-    if (!viewer.classList.contains('open')) return;
-    const c = vStage.querySelector('.vcard');
-    const done = () => { viewer.classList.remove('open'); viewer.setAttribute('aria-hidden', 'true'); vStage.innerHTML = ''; };
-    document.body.classList.remove('viewing'); document.documentElement.style.overflow = '';
-    if (c && !reduced) c.animate([{ transform: 'rotateY(16deg) rotateX(2deg)', opacity: 1 }, { transform: 'translateY(30%) rotateX(40deg) scale(.7)', opacity: 0 }], { duration: 500, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).onfinish = done;
-    else done();
-  }
-  $('vClose').onclick = closeViewer;
-  $('vNext').onclick = () => show(cur + 1, 1);
-  $('vPrev').onclick = () => show(cur - 1, -1);
-  on(vList, 'click', e => { const b = e.target.closest('button'); if (b) { const n = +b.dataset.i; show(n, n > cur ? 1 : -1); } });
-  on(window, 'keydown', e => {
-    if (!viewer.classList.contains('open')) return;
-    if (e.key === 'Escape') closeViewer();
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); show(cur + 1, 1); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); show(cur - 1, -1); }
-  });
-  on(viewer, 'wheel', e => { e.preventDefault(); if (Math.abs(e.deltaY) > 12) show(cur + (e.deltaY > 0 ? 1 : -1), e.deltaY > 0 ? 1 : -1); }, { passive: false });
-  let sx = null;
-  on(viewer, 'touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
-  on(viewer, 'touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
-
-
-  return () => { dead = true; offs.forEach(f => f()); document.body.classList.remove('viewing'); document.documentElement.style.overflow = ''; };
-  }, []);                                                    // eslint-disable-line react-hooks/exhaustive-deps
+  // thumb stick for phones
+  const joy = e => {
+    const el = stick.current, r = el.getBoundingClientRect(), R = r.width / 2; if (e.type === 'pointerdown') { el.setPointerCapture(e.pointerId); el.dataset.on = '1'; setHelp(false); } if (!el.dataset.on) return;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    if (e.type === 'pointerup' || e.type === 'pointercancel') { x = y = 0; delete el.dataset.on; } el.firstChild.style.transform = `translate(${x * R * .55}px,${y * R * .55}px)`; const dz = v => (Math.abs(v) < .12 ? 0 : v); hall.current && hall.current.move(dz(x) * .8, -dz(y), l > .97);
+  };
+  const jump = p => { setMenu(false); setHelp(false); travel(p); };
+  const step = n => { const w = view; setView({ ...w, at: n }); const h = hall.current, id = w.list[n].id; if (w.wall && h && h.has(id)) { live.current.moving = true; h.goPhoto(id).then(() => { live.current.moving = false; }); } };
+  const count = photos ? photos.length : 0, decades = useMemo(() => { const o = []; for (let d = Math.floor(THIS_YEAR / 10) * 10; d >= Math.floor(FIRST_YEAR / 10) * 10 && o.length < 8; d -= 10) o.push([d, groups.filter(([y]) => y >= d && y < d + 10).reduce((n, [, l]) => n + l.length, 0)]); return o; }, [groups]);
 
   return (
     <Page name="gallery" title="স্মৃতির সুড়ঙ্গ" dark noTuck>
-      <div className="tunnel-track" id="gallery">
-        <div className="tunnel-sticky">
-          <div className="tunnel-view" id="tview"><div className="world" id="world"></div></div>
-          <div className="tunnel-intro" id="tintro"><div><Split as="h1">স্মৃতির সুড়ঙ্গ</Split><p>স্ক্রল করে সময়ের পেছনে হাঁটুন · {bn(THIS_YEAR)} থেকে {bn(FIRST_YEAR)}</p><div className="mouse"></div></div></div>
-          <div className="hud">
-            <div className="hud-title"><div className="eyebrow">গ্যালারি</div><h2>স্মৃতির সুড়ঙ্গ</h2><p>প্রতিটি দেয়ালে একেকটি ব্যাচ। যেকোনো কার্ডে ক্লিক করুন।</p></div>
-            <ul className="decades" id="decades"></ul>
-            <div className="hud-year"><small>ব্যাচ</small><b id="hudYear">{bn(THIS_YEAR)}</b></div>
-            <div className="tprog"><i id="tprog"></i></div>
+      <div className={'hall' + (inside ? ' inside' : '') + (state === 'ready' ? ' ready' : '') + (state === 'none' ? ' none' : '')} ref={stage}>
+        <canvas ref={cv} aria-label="স্মৃতির সুড়ঙ্গের থ্রিডি হলঘর" />
+        {!inside && <div className="hall-in">
+          <Split as="h1">স্মৃতির সুড়ঙ্গ</Split>
+          <p>আট দশকের আটটি কক্ষ। হেঁটে হেঁটে দেখুন আপনার ব্যাচের ছবি।</p>
+          <div className="hall-go">
+            {state !== 'none' && <button className="btn" disabled={state !== 'ready'} onClick={enter}>{state === 'ready' ? (want ? `ব্যাচ ${bn(want)}-এর দেয়ালে যান →` : 'ভেতরে ঢুকুন →') : `সাজানো হচ্ছে… ${bn(Math.round(prog * 100))}%`}</button>}
+            <a className="btn ghost" href="#all" onClick={e => { e.preventDefault(); document.getElementById('all').scrollIntoView({ behavior: isReduced() ? 'auto' : 'smooth' }); }}>সব ছবি এক পাতায়</a>
           </div>
-        </div>
+        </div>}
+        {inside && <div className="hud" aria-hidden={!!view}>
+          <button className="hud-out" onClick={leave}>← বের হন</button>
+          <div className="hud-where" aria-live="polite">{where.wing < 0 ? <b>মূল হলঘর</b> : <><b>{bn(where.decade)}-এর দশক</b>{where.year && <span>ব্যাচ {bn(where.year)}</span>}</>}</div>
+          <div className={'hud-dec' + (menu ? ' open' : '')}>
+            <button className="hud-btn" aria-expanded={menu} onClick={() => setMenu(!menu)}>দশক বাছুন</button>
+            <ul>{[<li key="h"><button className={where.wing < 0 ? 'on' : ''} onClick={() => jump(hall.current.goHome())}>মূল হলঘর</button></li>, ...decades.map(([d, n], i) => <li key={d}><button className={where.wing === i ? 'on' : ''} onClick={() => jump(hall.current.goWing(i))}>{bn(d)}-এর দশক{n > 0 && <i>{bn(n)}</i>}</button></li>)]}</ul>
+          </div>
+          {where.year && !groups.some(([y]) => y === where.year) && <TLink className="hud-send btn" to={`/upload?batch=${where.year}`}>ব্যাচ {bn(where.year)}-এর ছবি পাঠান</TLink>}
+          {touchy && <div className="stick" ref={stick} onPointerDown={joy} onPointerMove={joy} onPointerUp={joy} onPointerCancel={joy} aria-hidden="true"><i></i></div>}
+          {help && <div className="hud-help">{touchy ? <p>নিচের গোল বোতাম টেনে হাঁটুন<br />স্ক্রিনে আঙুল টেনে চারপাশ দেখুন<br />ছবিতে চাপ দিলে বড় হয়ে খুলবে</p> : <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> বা তীর চিহ্ন দিয়ে হাঁটুন, অথবা মেঝেতে ক্লিক করুন<br />মাউস চেপে টেনে চারপাশ দেখুন, ছবিতে ক্লিক করলে বড় হয়ে খুলবে</p>}</div>}
+          {tip && <div className="hud-tip" style={{ left: tip.x, top: tip.y }}><b>{tip.a}</b>{tip.b && <span>{tip.b}</span>}</div>}
+        </div>}
       </div>
+
+      <section className="all sec" id="all"><div className="wrap">
+        <Split>সব ছবি এক পাতায়</Split>
+        <p className="all-sub">{photos === null ? 'লোড হচ্ছে…' : failed ? 'ছবি আনা যায়নি। পরে আবার চেষ্টা করুন।' : count ? `এ পর্যন্ত ${bn(count)}টি ছবি এসেছে` : 'এখনো কোনো ছবি আসেনি। প্রথম ছবিটা আপনিই পাঠান।'}</p>
+        {groups.map(([y, l]) => <div className="all-g" key={y}><h3>ব্যাচ {bn(y)}</h3><div className="all-row">{l.map((p, i) => <button key={p.id} onClick={() => setView({ list: l, at: i })}><img src={p.url} alt={titleOf(p)} loading="lazy" /><span>{titleOf(p)}</span></button>)}</div></div>)}
+      </div></section>
       <section className="after sec"><div className="wrap">
-        <Reveal className="eyebrow" style={{ color: 'var(--brick-light)' }}>আপনার ছবি</Reveal>
         <Split>আপনার ব্যাচের ছবি আছে?</Split>
-        <Reveal as="p">পুরনো ছবি পাঠালে সেগুলো এই সুড়ঙ্গে আপনার ব্যাচের দেয়ালে যুক্ত করা হবে।</Reveal>
+        <Reveal as="p">পুরনো ছবি পাঠালে সেটা ফ্রেমে বাঁধাই হয়ে আপনার ব্যাচের দেয়ালে ঝুলবে।</Reveal>
         <Reveal as="span" className="magnet"><Magnet as={TLink} className="btn" to="/upload" pad={60} strength={4}>ছবি পাঠান →</Magnet></Reveal>
       </div></section>
-      <div className="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="ব্যাচের ছবি" aria-hidden="true">
-        <div className="vspot"></div>
-        <div className="vtop"><button className="vback" id="vClose">← সুড়ঙ্গে ফিরুন</button><ul className="vlist" id="vList"></ul></div>
-        <div className="vstage" id="vStage"></div>
-        <div className="vinfo">
-          <div className="vidx" id="vIdx">০১ / ০৯</div>
-          <h3 className="vtitle" id="vTitle"></h3>
-          <div className="vcat" id="vCat"></div>
-          <p className="vquote" id="vQuote"></p>
-          <div className="vlinks"><a id="vMembers" href="/directory" onClick={nav}>সদস্যদের দেখুন →</a><a id="vUpload" href="/upload" onClick={nav}>ছবি পাঠান ↗</a></div>
-        </div>
-        <div className="vnav"><button id="vPrev" aria-label="আগের ছবি">←</button><button id="vNext" aria-label="পরের ছবি">→</button></div>
-      </div>
+      {view && <Viewer list={view.list} at={view.at} onAt={step} onClose={() => { setView(null); live.current.moving = false; hall.current && hall.current.wake(); }} back={inside ? 'হলঘরে ফিরুন' : 'বন্ধ করুন'} />}
     </Page>
   );
 }

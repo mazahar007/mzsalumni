@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import '../tone3d.js';
 
 /* Sunlight and sky light were calculated beforehand (Blender Cycles, see source/school3d) and stored in light maps:
    tSun = how much direct sun reaches a spot, tInd = light from the sky + light bounced off walls and ground.
@@ -34,10 +35,6 @@ function patch(mat, u, { vertex = '', albedo = '', ground = false }) {
   mat.customProgramCacheKey = () => (ground ? 'g' : 's') + albedo.length + vertex.length;
   return mat;
 }
-
-/* photographic tone curve: AgX (soft highlights, no neon colours) with a little more contrast */
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
-  'vec3 CustomToneMapping( vec3 color ) { vec3 c = AgXToneMapping( color ); c = pow( c, vec3( 1.28 ) ) * 1.10; float l = dot( c, vec3( .2126, .7152, .0722 ) ); return clamp( mix( vec3( l ), c, 1.13 ), 0., 1. ); }');
 
 /* name: [colour, texture, size of one tile in metres, normal map, strength, roughness, dirt] */
 const SPEC = {
