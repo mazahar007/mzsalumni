@@ -57,9 +57,9 @@ export async function createHall(canvas, { photos = [], campus = [], first, last
   const own = t => { trash.push(t); return t; };
   const pl = rep(plaster, 2.6), pn = rep(plasterN, 1.6), M = {
     brick: surface({ map: rep(brick, 2.2), normalMap: rep(brickN, 2.2), normalScale: new THREE.Vector2(.9, .9), color: col(168, 82, 66).multiplyScalar(1.3), roughness: .62 }),
-    white: surface({ map: pl, color: col(246, 238, 226).multiplyScalar(1.22), roughness: .6 }, { spec: .7 }),
-    cream: surface({ map: pl, normalMap: pn, normalScale: new THREE.Vector2(.35, .35), color: col(240, 226, 206).multiplyScalar(1.2), roughness: .85 }, { spec: .5 }),
-    ceil: surface({ map: pl, color: col(236, 224, 206).multiplyScalar(1.2), roughness: .95 }, { spec: .3 }),
+    white: surface({ map: pl, color: col(250, 238, 224).multiplyScalar(1.5), roughness: .6 }, { spec: .7 }),
+    cream: surface({ map: pl, normalMap: pn, normalScale: new THREE.Vector2(.35, .35), color: col(246, 230, 210).multiplyScalar(1.5), roughness: .85 }, { spec: .5 }),
+    ceil: surface({ map: pl, color: col(244, 230, 212).multiplyScalar(1.4), roughness: .95 }, { spec: .3 }),
     floor: surface({ map: rep(plaster, 1), roughness: .3 }, { floor: 'tile', spec: mirror ? .25 : 1 }),
     hallfloor: surface({ map: own(Art.medallion(small ? 1536 : 3072)), roughness: .28 }, { floor: 'hall', spec: mirror ? .25 : 1 }),
     carpet: surface({ map: own(Art.carpet()), roughness: 1 }, { spec: .15 }),
